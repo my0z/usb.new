@@ -110,6 +110,7 @@ function isAdmin(request, url, env) {
 
 // scsi.kr 정적 사본: public/scsi/ 의 파일을 그대로 낸다 (도메인을 이 워커에 연결하기 전에는 usb.kr/scsi/ 로 미리 본다)
 async function serveScsi(env, url, request, ctx) {
+  const staging = url.hostname === 'ex.scsi.kr'; // 시험 주소만 검색에서 숨기고 본 도메인은 숨기지 않는다
   const human = request.method === 'GET' && !BOT_UA.test(request.headers.get('user-agent') ?? '') && request.cf?.botManagement?.verifiedBot !== true;
   const isPage = url.pathname === '/' || url.pathname === '/index.html' || /^\/board(\/\d+)?\/?$/.test(url.pathname);
   if (human && isPage) countVisit(env, ctx);
@@ -120,7 +121,7 @@ async function serveScsi(env, url, request, ctx) {
   for (const cand of [p, p + '.html']) {
     const r = await env.ASSETS.fetch(new Request(`${url.origin}/scsi${cand}`));
     if (r.ok) {
-      const h = new Headers(r.headers); h.set('x-robots-tag', 'noindex'); // 시험 주소라 검색에 잡히지 않게 한다
+      const h = new Headers(r.headers); if (staging) h.set('x-robots-tag', 'noindex'); // 시험 주소라 검색에 잡히지 않게 한다
       if (cand === '/index.html' || cand === '/') { // 메인 맨 아래에 게시판 최근 글을 끼워 넣는다
         const posts = await recentPosts(env, 5);
         const box = `<div style="max-width:1100px;margin:24px auto;padding:16px 20px;background:#fff;border:1px solid #e3e5e8;border-radius:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.1rem">게시판</b><a href="/board" style="color:#555">더보기 ›</a></div>${posts.length ? posts.map((x) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #eee"><a href="/board/${x.id}" style="color:#222;text-decoration:none">${escapeHtml(x.title)}</a><span style="color:#999;font-size:.85rem">${new Date(Number(x.t) + 9 * 3600e3).toISOString().slice(0, 10)}</span></div>`).join('') : '<p style="color:#999;margin:10px 0 0">아직 글이 없습니다.</p>'}</div>`;
@@ -131,7 +132,7 @@ async function serveScsi(env, url, request, ctx) {
       return new Response(r.body, { status: 200, headers: h });
     }
   }
-  return new Response('Not Found', { status: 404 });
+  return staging ? new Response('Not Found', { status: 404 }) : null; // 본 도메인에서는 사본에 없는 주소를 옛 서버에 그대로 넘긴다
 }
 
 function notFound(url) {
@@ -512,7 +513,12 @@ const maskIp = (ip) => { // 셋째 자리를 별표로 가린 값만 쓴다
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.hostname === 'www.scsi.kr') return redirect(`https://scsi.kr${url.pathname}${url.search}`, 301);
     if (url.hostname === 'ex.scsi.kr' && (request.method === 'GET' || url.pathname.startsWith('/board'))) return serveScsi(env, url, request, ctx);
+    if (url.hostname === 'scsi.kr') { // 도메인 이전: 사본에 있는 주소는 여기서 내고 없는 주소와 로그인 같은 요청은 옛 서버로 그대로 넘긴다 (라우트 방식으로 연결했을 때 동작)
+      if (request.method === 'GET' || request.method === 'HEAD' || url.pathname.startsWith('/board')) { const r = await serveScsi(env, url, request, ctx); if (r) return r; }
+      return fetch(request);
+    }
     setTracking(env);
     if (!cssLoaded && env?.ASSETS) {
       cssLoaded = true; // 실패해도 다시 안 읽는다. 그때는 <link> 로 낸다
