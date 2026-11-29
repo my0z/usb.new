@@ -75,11 +75,16 @@ class KvStore {
   }
 
   /** 브라우저 비콘으로만 호출된다. returning 은 재방문 쿠키가 있는 경우. */
-  async recordVisit(path, returning = false, ipm = '') {
+  async recordVisit(path, returning = false, ipm = '', meta = null) {
     if (!this.db) return;
     const day = new Date().toISOString().slice(0, 10);
     const r = returning ? 1 : 0;
     await this.db.prepare('INSERT INTO visits(day, path, n, r) VALUES(?, ?, 1, ?) ON CONFLICT(day, path) DO UPDATE SET n = n + 1, r = r + ?').bind(day, path, r, r).run().catch(() => {});
+    if (meta) { // 유입 경로와 국가와 기기와 시간대 (원본 IP 는 저장하지 않는다 · 항목별 하루 합계만)
+      const items = [['src', meta.src], ['cc', meta.cc], ['dev', meta.dev], ['hr', meta.hr]].filter(([, v]) => v);
+      const run = () => this.db.batch(items.map(([k, v]) => this.db.prepare('INSERT INTO v_stats(day, k, v, n) VALUES(?, ?, ?, 1) ON CONFLICT(day, k, v) DO UPDATE SET n = n + 1').bind(day, k, v)));
+      await run().catch(() => this.db.prepare('CREATE TABLE IF NOT EXISTS v_stats(day TEXT, k TEXT, v TEXT, n INTEGER, PRIMARY KEY(day, k, v))').run().then(run)).catch(() => {});
+    }
     if (ipm) { // 셋째 자리를 가린 IP 와 마지막 접속 시각만 남긴다 (원본 IP 는 저장하지 않는다)
       const now = Date.now();
       const up = () => this.db.prepare('INSERT INTO ip_visits(ipm, n, t) VALUES(?, 1, ?) ON CONFLICT(ipm) DO UPDATE SET n = n + 1, t = ?').bind(ipm, now, now).run();
@@ -168,13 +173,15 @@ class KvStore {
     if (!this.db) return null;
     const q = (sql, ...b) => this.db.prepare(sql).bind(...b).all().then((r) => r.results).catch(() => []);
     const since = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
-    const [days, top, totals, ips] = await Promise.all([
+    const [days, top, totals, ips, meta, paths] = await Promise.all([
       q('SELECT day, SUM(n) AS n, SUM(r) AS r FROM visits WHERE day >= ? GROUP BY day ORDER BY day DESC', since(14)),
       q('SELECT path, SUM(n) AS n FROM visits WHERE day >= ? GROUP BY path ORDER BY n DESC LIMIT 20', since(7)),
       q('SELECT SUM(CASE WHEN day = ? THEN n ELSE 0 END) AS today, SUM(CASE WHEN day = ? THEN r ELSE 0 END) AS todayR, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) AS week, SUM(CASE WHEN day >= ? THEN r ELSE 0 END) AS weekR, SUM(n) AS total, SUM(r) AS totalR FROM visits', since(0), since(0), since(7), since(7)),
       q('SELECT ipm, n, t FROM ip_visits ORDER BY t DESC LIMIT 15'),
+      q('SELECT k, v, SUM(n) AS n FROM v_stats WHERE day >= ? GROUP BY k, v', since(7)),
+      q('SELECT path, SUM(n) AS n FROM visits WHERE day >= ? GROUP BY path', since(7)),
     ]);
-    return { days, top, ips, ...(totals[0] ?? {}) };
+    return { days, top, ips, meta, paths, ...(totals[0] ?? {}) };
   }
 
   async getMany(slugs) {

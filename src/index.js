@@ -501,6 +501,7 @@ async function route(url, env, request, ctx) {
   return notFound(url);
 }
 
+const srcOf = (h) => !h ? '직접 접속' : /google\./.test(h) ? '구글' : /naver\./.test(h) ? '네이버' : /daum\.|kakao\./.test(h) ? '다음 카카오' : /bing\./.test(h) ? '빙' : /threads\./.test(h) ? '스레드' : /instagram\./.test(h) ? '인스타그램' : /facebook\.|(^|\.)fb\./.test(h) ? '페이스북' : /youtube\./.test(h) ? '유튜브' : '기타 사이트';
 const maskIp = (ip) => { // 셋째 자리를 별표로 가린 값만 쓴다
   if (!ip) return '';
   if (ip.includes(':')) { const g = ip.split(':'); if (g.length > 2) g[2] = '*'; return g.slice(0, 4).join(':'); }
@@ -528,9 +529,12 @@ export default {
     if (request.method === 'POST' && url.pathname === '/hit') {
       const ua = request.headers.get('user-agent') ?? '';
       const bot = BOT_UA.test(ua) || request.cf?.botManagement?.verifiedBot === true;
-      const path = (await request.text()).slice(0, 200).replace(/[^\w\-\/%.]/g, '');
+      const [rawPath, rawRef = ''] = (await request.text()).slice(0, 600).split('\n');
+      const path = rawPath.slice(0, 200).replace(/[^\w\-\/%.]/g, '');
       const returning = /(^|;\s*)uv=1(;|$)/.test(request.headers.get('cookie') ?? '');
-      if (!bot && path && path !== '/0' && ctx) ctx.waitUntil(getStore(env).recordVisit(path, returning, maskIp(request.headers.get('cf-connecting-ip') ?? '')));
+      let refHost = ''; try { refHost = new URL(rawRef).hostname; } catch (e) {}
+      const meta = { src: refHost && /(^|\.)usb\.kr$/.test(refHost) ? null : srcOf(refHost), cc: request.cf?.country === 'KR' ? '한국' : request.cf?.country ? '해외' : '알 수 없음', dev: /ipad|tablet/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua)) ? '태블릿' : /mobi|android|iphone|ipod/i.test(ua) ? '모바일' : 'PC', hr: String(new Date(Date.now() + 9 * 3600e3).getUTCHours()).padStart(2, '0') };
+      if (!bot && path && path !== '/0' && ctx) ctx.waitUntil(getStore(env).recordVisit(path, returning, maskIp(request.headers.get('cf-connecting-ip') ?? ''), meta));
       return new Response(null, { status: 204, headers: returning ? {} : { 'set-cookie': 'uv=1; Max-Age=31536000; Path=/; Secure; SameSite=Lax' } });
     }
 

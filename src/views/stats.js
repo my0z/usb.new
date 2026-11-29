@@ -121,6 +121,13 @@ const PSI_SCRIPT = raw(`
 })();
 `);
 
+const metaOf = (v, k, val) => Number((v.meta || []).find((r) => r.k === k && r.v === val)?.n ?? 0);
+const sumMeta = (v, k) => (v.meta || []).filter((r) => r.k === k).reduce((t, r) => t + Number(r.n), 0);
+const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const metaRows = (v, k, order) => (v.meta || []).filter((r) => r.k === k).map((r) => [r.v, Number(r.n)]).sort(order ?? ((a, b) => b[1] - a[1]));
+const pathType = (p) => (p === '/' ? '홈' : /^\/(best|deals|search|category|about|privacy|terms)/.test(p) ? '모음 페이지' : '글 (리뷰)');
+const pathTypes = (v) => { const m = {}; for (const r of v.paths ?? []) { const t = pathType(r.path); m[t] = (m[t] ?? 0) + Number(r.n); } return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+
 const kpi = (label, value, sub = '', live = false) => html`<div class="kpi ${live ? 'kpi--live' : ''}"><span class="kpi__v">${value}${sub ? html`<small>${sub}</small>` : ''}</span><span class="kpi__l">${label}</span></div>`;
 
 /** 라벨 · 막대 · 숫자 한 줄. rows 는 [label, n, sub?, href?] */
@@ -205,6 +212,8 @@ export function statsPage({ canonical, summaries, visits = null, ga = null, gsc 
       ${visits ? kpi('오늘 방문', num(visits.today), `재 ${num(visits.todayR)}`) : ''}
       ${visits ? kpi('7일 방문', num(visits.week), `재 ${num(visits.weekR)}`) : ''}
       ${visits ? kpi('누적 방문', num(visits.total), `재 ${num(visits.totalR)}`) : ''}
+      ${visits?.meta?.length ? kpi('한국 방문 비율 (7일)', `${pctOf(metaOf(visits, 'cc', '한국'), sumMeta(visits, 'cc'))}%`) : ''}
+      ${visits?.meta?.length ? kpi('검색엔진 유입 (7일)', num(['구글', '네이버', '다음 카카오', '빙'].reduce((t, k) => t + metaOf(visits, 'src', k), 0)), '구글 네이버 다음 빙') : ''}
       ${gaOk ? kpi('GA 7일 사용자', num(ga.week.users), `조회 ${num(ga.week.views)}`) : ''}
       ${gscOk ? kpi('검색 클릭 (28일)', num(gsc.clicks), `노출 ${num(gsc.impressions)}`) : ''}
       ${gscOk ? kpi('검색 순위', gsc.position ? gsc.position.toFixed(1) : '-', `CTR ${(gsc.ctr * 100).toFixed(1)}%`) : ''}
@@ -256,6 +265,11 @@ export function statsPage({ canonical, summaries, visits = null, ga = null, gsc 
         ? panel('일별 방문', bars(visits.days.map((r) => [r.day, r.n, `재 ${num(r.r)}`]), { unit: '회' }), { sub: '14일 · 비콘', note: '자바스크립트를 실행한 브라우저만 세고 재방문은 1년 쿠키로 구분한다. 크롤러와 AI 봇은 빠진다.' })
         : panel('일별 방문', html`<p class="panel__note">D1 이 연결되지 않았다.</p>`)}
       ${gaOk ? panel('GA 일별 사용자', bars(ga.days.map((r) => [r.date, r.users, `조회 ${num(r.views)}`]), { alt: true, unit: '명' }), { sub: '14일' }) : ''}
+      ${visits?.meta?.length ? panel('유입 경로 분류', bars(metaRows(visits, 'src'), { unit: '회' }), { sub: '7일 · 외부에서 들어온 방문', note: '구글과 네이버와 SNS 등 어디서 왔는지 나눕니다. 이 기능을 켠 날부터 쌓입니다.' }) : ''}
+      ${visits?.meta?.length ? panel('국가 (한국 대 해외)', bars(metaRows(visits, 'cc'), { alt: true, unit: '회' }), { sub: '7일' }) : ''}
+      ${visits?.meta?.length ? panel('기기', bars(metaRows(visits, 'dev'), { unit: '회' }), { sub: '7일' }) : ''}
+      ${visits?.meta?.length ? panel('시간대별 방문 (한국시간)', bars(metaRows(visits, 'hr', (a, b) => a[0].localeCompare(b[0])).map(([h, n]) => [`${h}시`, n]), { alt: true, unit: '회' }), { sub: '7일' }) : ''}
+      ${visits?.paths?.length ? panel('들어온 페이지 종류', bars(pathTypes(visits), { unit: '회' }), { sub: '7일 · 방문한 페이지 기준' }) : ''}
       ${visits?.ips?.length ? panel('접속 IP 최신순', bars(visits.ips.map((r) => [`${r.ipm} · ${new Date(r.t + 9 * 36e5).toISOString().slice(5, 16).replace('T', ' ')}`, r.n])), { sub: '15개 · 셋째 자리 가림', note: '원본 IP 는 저장하지 않고 가린 값과 마지막 접속 시각만 30일 동안 둔다. 이 기록은 지금부터 쌓인다.' }) : ''}
       ${visits ? panel('인기 페이지', bars(visits.top.map((r) => [titleOfPath(r.path), r.n, '', r.path]), { unit: '회' }), { sub: '7일 · 비콘' }) : ''}
       ${gaOk ? panel('GA 인기 페이지', bars(ga.pages.map((r) => [titleOfPath(r.path), r.views, '', r.path]), { alt: true, unit: '회' }), { sub: '7일' }) : ''}
