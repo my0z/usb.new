@@ -4,6 +4,7 @@ import { cardGrid, imgProxy, imgSrc, metaLine, outUrl, productBlock, sectionHead
 import { categoryOfPost } from '../data/categories.js';
 import { paragraphs, excerpt } from '../data/store.js';
 import { bestUrl } from './best.js';
+import { sisterFor } from '../data/sisters.js';
 
 /** 본문 문단 사이에 상품 블록을 고르게 끼워 넣는다. 기존 사이트의 배치 규칙을 따른다. */
 function flow(p) {
@@ -244,6 +245,7 @@ export function postPage(p, { canonical, related, views, best = null }) {
       </div>
     </div>
 
+    ${cat && sisterFor(cat.slug).length ? html`<div class="shell"><aside class="sister" style="margin:28px 0;padding:18px 20px;border:1px solid var(--line,#e5e5e5);border-radius:16px"><b>${cat.name} 관련 인기 상품 더 보기</b><ul style="margin:10px 0 0;padding-left:18px">${sisterFor(cat.slug).map((x) => html`<li><a href="${x.host}/?utm_source=usb.kr&utm_medium=post">${x.name}</a> ${x.desc}</li>`)}</ul></aside></div>` : ''}
     ${related.length ? html`<div class="shell">${sectionHead('→', '이어서 읽기', cat ? `${cat.name} 글 더 보기` : '관련 글')} ${cardGrid(related, { variant: 'compact' })}</div>` : ''}
     ${first
       ? html`<div class="stickycta">
