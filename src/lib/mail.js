@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:38 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:46 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -66,6 +66,28 @@ h3{margin:34px 6px 10px;font-size:14px;color:var(--sub);font-weight:600}
 .log li:before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 18%,transparent)}.log .bad:before{background:var(--bad);box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 18%,transparent)}
 .log div{flex:1;min-width:0}.log b,.log small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.log small,.log time{font-size:13px;color:var(--sub)}.log time{flex:none}.log .bad b{color:var(--bad)}
 @media(max-width:480px){section{padding:18px 16px 16px}details{padding:2px 16px}.go{padding:14px 16px}select{max-width:44%}}
+
+body{padding:14px 12px 36px;font-size:14px}
+main{max-width:560px}
+header{margin:0 2px 10px}h1{font-size:20px}header a{padding:4px 10px;font-size:12px}
+form{gap:8px}
+section,details,.go,.log{border-radius:14px;box-shadow:none}
+section{padding:12px 14px 10px}
+h2{gap:8px;margin:0 0 8px;font-size:14px}h2 i{width:20px;height:20px;font-size:11px}
+.hint{margin:6px 1px 0;font-size:12px;line-height:1.45}
+input,select,textarea{padding:9px 11px;border-radius:10px}
+.row+input,input+input,input+textarea,label+label,.row+.hint+input{margin-top:6px}
+textarea{min-height:96px}
+details{padding:0 14px}summary{padding:10px 0;font-size:13px}details label{margin:0 0 10px;font-size:13px}
+.drop{padding:8px 14px;border-radius:10px;font-size:13px}
+#files{margin-top:8px;gap:6px}#files span{padding:4px 10px;font-size:12px}.cnt{margin-top:6px;font-size:12px}
+.go{padding:10px 14px}.from{font-size:12px}
+button{padding:10px 28px;box-shadow:none}
+h3{margin:18px 4px 6px;font-size:12px}
+.log{padding:2px 0}.log li{padding:8px 14px;gap:10px}.log small,.log time{font-size:12px}
+.toast{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:13px}
+.pop>div{padding:32px 44px}.pop i{width:64px;height:64px;font-size:34px}.pop b{font-size:26px}
+@media(max-width:480px){section{padding:12px 12px 10px}}
 </style>
 <main><header><h1>메일 <span>보내기</span></h1><a href="/0">‹ 관리자</a></header>
 ${msg && !ok ? `<p class="toast">${escapeHtml(msg)}</p>` : ''}
@@ -74,18 +96,17 @@ ${ok ? `<div class="pop" id="pop" role="status"><div><i>✓</i><b>${escapeHtml(m
 <section><h2><i>1</i>누구 이름으로 보낼까요</h2>
 <div class="row"><input name="id" value="${val('id')}" placeholder="영문 아이디 (예: hello)" required autocapitalize="off" autocomplete="off" maxlength="64"><span class="at">@</span><select name="domain">${DOMAINS.map((d) => `<option${d === dom ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
 <input name="name" value="${val('name')}" placeholder="보내는 이름 (한글 가능 · 선택)" maxlength="60">
-<p class="hint">받는 사람에게 <b id="pv">아이디@${escapeHtml(dom)}</b> 로 보입니다. 주소(아이디)는 영문만 되고 한글은 이름 칸에 쓰세요. 한 번 정하면 다음에도 기억합니다.</p></section>
+<p class="hint">받는 사람에게 <b id="pv">아이디@${escapeHtml(dom)}</b> 로 보입니다 · 아이디는 영문만 · 한글은 이름 칸에</p></section>
 <section><h2><i>2</i>누구에게 보낼까요</h2>
 <input name="to" type="email" list="rc" inputmode="email" autocomplete="off" value="${val('to')}" placeholder="받는 사람 메일 주소" required><datalist id="rc">${rcpt}</datalist>
-<p class="hint">한 명만 쓰세요. 전에 보낸 주소는 쓰는 중에 목록으로 나옵니다.</p></section>
+<p class="hint">한 명만 · 전에 보낸 주소는 목록으로 나옵니다</p></section>
 <section><h2><i>3</i>무슨 내용인가요</h2>
 <input name="subject" value="${val('subject')}" placeholder="제목" required maxlength="200">
 <textarea name="text" placeholder="내용을 쓰세요" required>${val('text')}</textarea>
-<p class="hint">쓰다 닫아도 이 브라우저에 남아 있습니다.</p></section>
+<p class="hint">쓰던 내용은 이 브라우저에 저장됩니다</p></section>
 <section><h2><i>4</i>파일을 붙일까요 <small style="font-weight:400;color:var(--sub)">(선택)</small></h2>
-<label class="drop" id="drop">파일 고르기 또는 끌어놓기<input type="file" name="files" multiple></label>
-<div id="files"></div><div class="cnt" id="cnt"></div>
-<p class="hint">${MAX_FILES}개까지 합쳐서 ${MAX_MB}MB 까지입니다. 잘못 고른 파일은 눌러서 뺍니다.</p></section>
+<div class="row"><label class="drop" id="drop">파일 고르기 또는 끌어놓기<input type="file" name="files" multiple></label><span class="hint" style="margin:0">${MAX_FILES}개 · 합계 ${MAX_MB}MB · 눌러서 빼기</span></div>
+<div id="files"></div><div class="cnt" id="cnt"></div></section>
 <details${v.reply || v.html ? ' open' : ''}><summary>더 설정하기 (답장 주소 · HTML)</summary>
 <label>답장 받을 주소<input name="reply" type="email" inputmode="email" value="${val('reply')}" placeholder="받는 사람이 답장하면 갈 곳 (비우면 보낸 주소)"></label>
 <label class="chk"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> 본문을 HTML 로 보내기 (태그를 서식으로 씁니다)</label></details>
