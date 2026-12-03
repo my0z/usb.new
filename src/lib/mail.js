@@ -1,8 +1,10 @@
-// ---------- 메일 발송 /0/mail (Resend) — 작업: 2026-12-03 21:05 ----------
+// ---------- 메일 발송 /0/mail (Resend) — 작업: 2026-12-03 21:06 ----------
 // 작성 일시: 2026-12-03 18:57 — 아무아이디@usb.kr 로 보낸다. 시크릿 RESEND_API_KEY 와 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
 const DOMAIN = 'usb.kr';
+const MAX_FILES = 10;
+const MAX_MB = 25; // shortcut: Resend 한도 40MB 중 base64 부풀림과 워커 메모리를 감안한 값, 더 크게 하려면 R2 링크로 바꾼다
 
 function view(v, msg, status = 200) {
   const input = (name, label, extra = '') => `<label>${label}<input name="${name}" value="${escapeHtml(v[name] ?? '')}" ${extra}></label>`;
@@ -23,12 +25,13 @@ button{width:100%;padding:13px;font:inherit;font-weight:600;color:#fff;backgroun
 .msg{margin:0 0 16px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-weight:600}
 </style>
 <main><a href="/0">‹ 관리자</a><h1>메일 보내기</h1>${msg ? `<p class="msg">${escapeHtml(msg)}</p>` : ''}
-<form method="post" action="/0/mail">
+<form method="post" action="/0/mail" enctype="multipart/form-data">
 ${input('from', `보내는 아이디 (@${DOMAIN})`, 'required autocapitalize="off" maxlength="64"')}
 ${input('name', '보내는 이름 (선택)', 'maxlength="60"')}
 ${input('to', '받는 사람', 'type="email" required')}
 ${input('subject', '제목', 'required maxlength="200"')}
 <label>본문<textarea name="text" rows="10" required>${escapeHtml(v.text ?? '')}</textarea></label>
+<label>파일 첨부 (최대 ${MAX_FILES}개 · 합계 ${MAX_MB}MB)<input type="file" name="files" multiple></label>
 <button>보내기</button></form></main></html>`,
     { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
   );
@@ -38,7 +41,11 @@ export async function mailRoute(request, url, env) {
   if (request.method !== 'POST') return view({}, url.searchParams.has('sent') ? '보냈습니다' : '');
   // 다른 사이트나 하위 도메인에서 쿠키를 타고 보내는 요청은 막는다
   if (request.headers.get('origin') !== url.origin) return new Response('Forbidden', { status: 403 });
-  const v = Object.fromEntries([...(await request.formData())].map(([k, x]) => [k, String(x).trim()]));
+  const form = await request.formData();
+  const files = form.getAll('files').filter((f) => typeof f !== 'string' && f.size > 0);
+  const v = Object.fromEntries([...form].filter(([, x]) => typeof x === 'string').map(([k, x]) => [k, x.trim()]));
+  if (files.length > MAX_FILES) return view(v, `첨부는 ${MAX_FILES}개까지입니다`, 400);
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_MB * 1048576) return view(v, `첨부 합계는 ${MAX_MB}MB까지입니다`, 400);
   if (!env.RESEND_API_KEY) return view(v, 'RESEND_API_KEY 시크릿이 없습니다', 500);
   if (!/^[a-z0-9._+-]{1,64}$/i.test(v.from ?? '')) return view(v, '아이디는 영문과 숫자와 . _ + - 만 됩니다', 400);
   const name = (v.name ?? '').replace(/["<>\\\r\n]/g, '');
@@ -46,8 +53,16 @@ export async function mailRoute(request, url, env) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: name ? `"${name}" <${address}>` : address, to: [v.to], subject: v.subject, text: v.text }),
+    body: JSON.stringify({ from: name ? `"${name}" <${address}>` : address, to: [v.to], subject: v.subject, text: v.text,
+      attachments: await Promise.all(files.map(async (f) => ({ filename: f.name, content: toBase64(await f.arrayBuffer()) }))) }),
   });
   if (!res.ok) return view(v, `발송 실패 ${res.status}: ${(await res.text()).slice(0, 200)}`, 502);
   return new Response(null, { status: 303, headers: { location: '/0/mail?sent=1' } });
+}
+
+function toBase64(buf) {
+  const b = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
 }
