@@ -551,7 +551,7 @@ export default {
     // 작성 일시: 2026-12-03 20:11 — 관리자: 메일 발송. 캐시를 타지 않게 여기서 처리한다. ADMIN_KEY 가 없으면 열지 않고 이유를 알려준다
     if (url.pathname === '/0/mail') {
       if (!env?.ADMIN_KEY) return page('<meta name="viewport" content="width=device-width"><p>ADMIN_KEY 시크릿이 없어 메일 보내기가 잠겨 있습니다</p>', { status: 503, cache: 'no-store', noindex: true });
-      if (!isAdmin(request, url, env)) return notFound(url);
+      if (!isAdmin(request, url, env)) return page('<meta name="viewport" content="width=device-width"><p style="font:16px system-ui;max-width:420px;margin:15vh auto;padding:0 16px">관리자 키가 필요합니다. 주소 끝에 <b>?key=내키</b> 를 붙여 한 번 여세요.<br>예: mail.usb.kr/?key=내키</p>', { status: 401, cache: 'no-store', noindex: true });
       const r = await mailRoute(request, url, env);
       const res = new Response(r.body, r);
       // 주소에 ?key= 로 들어온 경우에도 쿠키를 심어야 폼 전송(POST)이 통과한다
