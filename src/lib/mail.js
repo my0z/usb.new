@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Resend) — 작업: 2026-12-03 18:57 ----------
+// ---------- 메일 발송 /0/mail (Resend) — 작업: 2026-12-03 21:05 ----------
 // 작성 일시: 2026-12-03 18:57 — 아무아이디@usb.kr 로 보낸다. 시크릿 RESEND_API_KEY 와 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -8,15 +8,28 @@ function view(v, msg, status = 200) {
   const input = (name, label, extra = '') => `<label>${label}<input name="${name}" value="${escapeHtml(v[name] ?? '')}" ${extra}></label>`;
   return htmlResponse(
     `<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>메일 보내기</title>
-<style>body{font:16px system-ui;max-width:560px;margin:0 auto;padding:16px}label{display:block;margin:0 0 12px}input,textarea,button{display:block;box-sizing:border-box;width:100%;font:inherit;padding:10px;margin-top:4px}</style>
-<p><a href="/0">‹ 관리자</a></p><h1>메일 보내기</h1>${msg ? `<p><b>${escapeHtml(msg)}</b></p>` : ''}
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--line:#d9dce1;--ink:#16181d;--sub:#6b7280;--acc:#2563eb}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d24;--line:#2b303a;--ink:#eceef2;--sub:#9aa1ad;--acc:#60a5fa}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
+a{color:var(--sub);text-decoration:none;font-size:14px}h1{margin:8px 0 20px;font-size:22px}
+label{display:block;margin:0 0 14px;font-size:13px;color:var(--sub)}
+input,textarea{display:block;width:100%;margin-top:6px;padding:11px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+input:focus,textarea:focus{outline:2px solid var(--acc);border-color:transparent}
+textarea{resize:vertical;min-height:180px}
+button{width:100%;padding:13px;font:inherit;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:10px;cursor:pointer}
+.msg{margin:0 0 16px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-weight:600}
+</style>
+<main><a href="/0">‹ 관리자</a><h1>메일 보내기</h1>${msg ? `<p class="msg">${escapeHtml(msg)}</p>` : ''}
 <form method="post" action="/0/mail">
 ${input('from', `보내는 아이디 (@${DOMAIN})`, 'required autocapitalize="off" maxlength="64"')}
 ${input('name', '보내는 이름 (선택)', 'maxlength="60"')}
 ${input('to', '받는 사람', 'type="email" required')}
 ${input('subject', '제목', 'required maxlength="200"')}
 <label>본문<textarea name="text" rows="10" required>${escapeHtml(v.text ?? '')}</textarea></label>
-<button>보내기</button></form></html>`,
+<button>보내기</button></form></main></html>`,
     { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
   );
 }
