@@ -532,6 +532,9 @@ export default {
       return redirect(`https://usb.kr${url.pathname}${url.search}`, 301);
     }
 
+    // 작성 일시: 2026-12-03 21:24 — mail.usb.kr 로 들어오면 메일 보내기 화면으로 보낸다 (쿠키가 usb.kr/0 에 걸려 있어 본 도메인에서 연다)
+    if (url.hostname === 'mail.usb.kr') return redirect(`https://usb.kr/0/mail${url.search}`, 302);
+
     // 방문 비콘. 자바스크립트를 실행한 브라우저만 보내므로 크롤러와 AI 봇은 제외된다.
     if (request.method === 'POST' && url.pathname === '/hit') {
       const ua = request.headers.get('user-agent') ?? '';
