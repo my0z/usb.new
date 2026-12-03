@@ -52,6 +52,7 @@
   },
   // 관리자 페이지의 사진 → 제품명 인식 (Workers AI · 무료 한도 안)
   "ai": { "binding": "AI" },
+  "send_email": [{ "name": "EMAIL" }],
   // Smart Placement 는 끈다. 켜면 일부 요청이 존 밖 데이터센터에서 돌아 이미지 변환이 err=9412 로 거절되고 한국 방문자 응답도 느려진다.
   // 새 사이트 전용 저장소. generator/ 만 쓴다.
   "kv_namespaces": [
