@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:26 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:33 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -16,40 +16,52 @@ function view(v, msg, status = 200, log = []) {
   return htmlResponse(
     `<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>메일 보내기</title>
 <style>
-:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--line:#dfe2e8;--ink:#17191e;--sub:#6b7280;--acc:#2563eb;--ok:#047857;--bad:#b91c1c}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1013;--card:#16191e;--line:#292e36;--ink:#eceef2;--sub:#98a0ad;--acc:#6ea0ff;--ok:#34d399;--bad:#f87171}}
+:root{color-scheme:light dark;--bg:#eef1f8;--card:#fff;--line:#e3e7f0;--ink:#171a24;--sub:#6a7286;--acc:#5b5bf0;--acc2:#8b5cf6;--soft:#f5f7fc;--ok:#059669;--bad:#dc2626;--sh:0 20px 40px -24px rgba(60,70,140,.35)}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0f17;--card:#161a25;--line:#262c3b;--ink:#eef0f7;--sub:#97a0b5;--acc:#7c83ff;--acc2:#a78bfa;--soft:#1c2130;--ok:#34d399;--bad:#f87171;--sh:0 20px 40px -24px rgba(0,0,0,.7)}}
 *{box-sizing:border-box}
-body{margin:0;padding:24px 16px 60px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif}
-main{max-width:600px;margin:0 auto}
-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
-h1{margin:0;font-size:22px}header a{color:var(--sub);font-size:14px;text-decoration:none}
-.toast{margin:0 0 16px;padding:12px 14px;border-radius:10px;border:1px solid var(--bad);color:var(--bad);font-weight:600}.toast.ok{border-color:var(--ok);color:var(--ok)}
-form,.log{background:var(--card);border:1px solid var(--line);border-radius:14px}
-section{padding:18px 20px;border-bottom:1px solid var(--line)}
-h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px}
-h2 i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font:700 12px system-ui;font-style:normal}
-.hint{margin:6px 0 0;font-size:13px;color:var(--sub)}
+body{margin:0;padding:28px 16px 72px;min-height:100vh;color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif;background:radial-gradient(620px 300px at 12% -60px,color-mix(in srgb,var(--acc) 22%,transparent),transparent),radial-gradient(520px 280px at 95% -40px,color-mix(in srgb,var(--acc2) 20%,transparent),transparent),var(--bg)}
+main{max-width:620px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;margin:0 4px 18px}
+h1{margin:0;font-size:26px;letter-spacing:-.5px}h1 span{background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+header a{padding:6px 12px;border-radius:999px;color:var(--sub);font-size:13px;text-decoration:none;background:color-mix(in srgb,var(--card) 70%,transparent);border:1px solid var(--line)}header a:hover{color:var(--ink)}
+.toast{display:flex;gap:10px;margin:0 0 16px;padding:14px 18px;border-radius:16px;font-weight:600;color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card));border:1px solid color-mix(in srgb,var(--bad) 45%,transparent);animation:in .4s ease}
+.toast.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,var(--card));border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}}
+form{display:grid;gap:14px}
+section,details,.go,.log{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh)}
+section{padding:20px 22px 18px;transition:box-shadow .2s,border-color .2s}
+section:focus-within{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 14%,transparent),var(--sh)}
+h2{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:16px}
+h2 i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 13px system-ui;font-style:normal;background:linear-gradient(135deg,#5b5bf0,#8b5cf6);box-shadow:0 6px 14px -6px #5b5bf0}
+h2 small{font-weight:400;color:var(--sub);font-size:13px}
+.hint{margin:10px 2px 0;font-size:13px;color:var(--sub)}.hint b{color:var(--acc)}
 .row{display:flex;gap:8px;align-items:center}
-input,select,textarea{width:100%;padding:11px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);border-color:transparent}
+input,select,textarea{width:100%;padding:13px 14px;font:inherit;color:var(--ink);background:var(--soft);border:1.5px solid transparent;border-radius:14px;transition:.15s}
+input:hover,select:hover,textarea:hover{border-color:var(--line)}
+input:focus,select:focus,textarea:focus{outline:0;background:var(--card);border-color:var(--acc)}
+input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--sub) 70%,transparent)}
 input[type=checkbox],input[type=file]{width:auto}
-select{flex:none;width:auto;max-width:48%}.at{flex:none;color:var(--sub)}
-input+input,.row+.hint+input,label+label{margin-top:10px}
-textarea{min-height:200px;margin-top:10px;resize:vertical}
-details{padding:14px 20px;border-bottom:1px solid var(--line)}summary{cursor:pointer;font-size:14px;color:var(--sub)}
-details label{display:block;margin-top:12px;font-size:14px}
-.chk{display:flex;gap:8px;align-items:center}
-.drop{display:inline-block;padding:9px 14px;border:1px dashed var(--sub);border-radius:10px;color:var(--sub);font-size:14px;cursor:pointer}.drop.on,.drop:hover{border-color:var(--acc);color:var(--acc)}.drop input{display:none}
-#files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#files span{padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer}#files span:hover{border-color:var(--bad);color:var(--bad)}
-.cnt{margin-top:8px;font-size:13px;color:var(--sub)}.cnt.over{color:var(--bad);font-weight:700}
-.go{display:flex;align-items:center;gap:12px;padding:16px 20px}
-button{margin-left:auto;padding:12px 30px;font:inherit;font-weight:700;color:#fff;background:var(--acc);border:0;border-radius:10px;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
-.from{font-size:14px;color:var(--sub)}.from b{color:var(--ink)}
-h3{margin:28px 4px 8px;font-size:14px;color:var(--sub)}
-.log{list-style:none;margin:0;padding:0}.log li{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);cursor:pointer}.log li:last-child{border:0}.log li:hover,.log li:focus{background:var(--bg);outline:0}
-.log div{flex:1;min-width:0}.log b,.log small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.log small,.log time{font-size:13px;color:var(--sub)}.log .bad b{color:var(--bad)}
+select{flex:none;width:auto;max-width:48%;cursor:pointer;font-weight:600}.at{flex:none;color:var(--sub);font-weight:700}
+.row+input,input+input,input+textarea,label+label,.row+.hint+input{margin-top:10px}
+textarea{min-height:210px;resize:vertical;line-height:1.7}
+details{padding:4px 22px}summary{padding:14px 0;cursor:pointer;font-size:14px;color:var(--sub);list-style:none}summary::-webkit-details-marker{display:none}summary:before{content:"＋ ";color:var(--acc);font-weight:700}details[open] summary:before{content:"－ "}
+details label{display:block;margin:0 0 14px;font-size:14px;color:var(--sub)}details label input:not([type=checkbox]){margin-top:6px}
+.chk{display:flex;gap:8px;align-items:center}.chk input{accent-color:var(--acc);width:18px;height:18px}
+.drop{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:14px;color:var(--acc);font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
+.drop:before{content:"＋";font-size:18px;line-height:1}.drop:hover,.drop.on{background:color-mix(in srgb,var(--acc) 10%,transparent);border-style:solid}.drop input{display:none}
+#files{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#files span{padding:6px 13px;border-radius:999px;font-size:13px;background:var(--soft);border:1px solid var(--line);cursor:pointer;transition:.15s}#files span:hover{color:var(--bad);border-color:var(--bad)}
+.cnt{margin-top:10px;font-size:13px;color:var(--sub)}.cnt.over{color:var(--bad);font-weight:700}
+.go{display:flex;align-items:center;gap:12px;padding:16px 22px}
+.from{font-size:13px;color:var(--sub)}
+button{position:relative;overflow:hidden;margin-left:auto;padding:14px 38px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,#5b5bf0,#8b5cf6);border:0;border-radius:999px;cursor:pointer;box-shadow:0 14px 26px -12px #5b5bf0;transition:transform .15s,box-shadow .15s}
+button:hover{transform:translateY(-2px);box-shadow:0 18px 30px -12px var(--acc)}button:active{transform:none}button:disabled{opacity:.65;cursor:wait;transform:none}
+h3{margin:34px 6px 10px;font-size:14px;color:var(--sub);font-weight:600}
+.log{list-style:none;margin:0;padding:6px 0;overflow:hidden}.log li{display:flex;gap:12px;align-items:center;padding:13px 22px;cursor:pointer;transition:background .15s}.log li:hover,.log li:focus{background:var(--soft);outline:0}
+.log li:before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 18%,transparent)}.log .bad:before{background:var(--bad);box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 18%,transparent)}
+.log div{flex:1;min-width:0}.log b,.log small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.log small,.log time{font-size:13px;color:var(--sub)}.log time{flex:none}.log .bad b{color:var(--bad)}
+@media(max-width:480px){section{padding:18px 16px 16px}details{padding:2px 16px}.go{padding:14px 16px}select{max-width:44%}}
 </style>
-<main><header><h1>메일 보내기</h1><a href="/0">‹ 관리자</a></header>
+<main><header><h1>메일 <span>보내기</span></h1><a href="/0">‹ 관리자</a></header>
 ${msg ? `<p class="toast${ok ? ' ok' : ''}">${ok ? '✓ ' : ''}${escapeHtml(msg)}</p>` : ''}
 <form method="post" action="/0/mail" enctype="multipart/form-data">
 <section><h2><i>1</i>누구 이름으로 보낼까요</h2>
