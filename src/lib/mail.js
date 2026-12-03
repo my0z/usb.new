@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:20 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:26 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -53,8 +53,9 @@ h3{margin:28px 4px 8px;font-size:14px;color:var(--sub)}
 ${msg ? `<p class="toast${ok ? ' ok' : ''}">${ok ? '✓ ' : ''}${escapeHtml(msg)}</p>` : ''}
 <form method="post" action="/0/mail" enctype="multipart/form-data">
 <section><h2><i>1</i>누구 이름으로 보낼까요</h2>
-<div class="row"><input name="id" value="${val('id')}" placeholder="아이디 (한글도 됩니다)" required autocapitalize="off" autocomplete="off" maxlength="64"><span class="at">@</span><select name="domain">${DOMAINS.map((d) => `<option${d === dom ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
-<p class="hint">받는 사람에게 <b id="pv">아이디@${escapeHtml(dom)}</b> 로 보입니다. 한 번 정하면 다음에도 기억합니다.</p></section>
+<div class="row"><input name="id" value="${val('id')}" placeholder="영문 아이디 (예: hello)" required autocapitalize="off" autocomplete="off" maxlength="64"><span class="at">@</span><select name="domain">${DOMAINS.map((d) => `<option${d === dom ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
+<input name="name" value="${val('name')}" placeholder="보내는 이름 (한글 가능 · 선택)" maxlength="60">
+<p class="hint">받는 사람에게 <b id="pv">아이디@${escapeHtml(dom)}</b> 로 보입니다. 주소(아이디)는 영문만 되고 한글은 이름 칸에 쓰세요. 한 번 정하면 다음에도 기억합니다.</p></section>
 <section><h2><i>2</i>누구에게 보낼까요</h2>
 <input name="to" type="email" list="rc" inputmode="email" autocomplete="off" value="${val('to')}" placeholder="받는 사람 메일 주소" required><datalist id="rc">${rcpt}</datalist>
 <p class="hint">한 명만 쓰세요. 전에 보낸 주소는 쓰는 중에 목록으로 나옵니다.</p></section>
@@ -66,8 +67,7 @@ ${msg ? `<p class="toast${ok ? ' ok' : ''}">${ok ? '✓ ' : ''}${escapeHtml(msg)
 <label class="drop" id="drop">파일 고르기 또는 끌어놓기<input type="file" name="files" multiple></label>
 <div id="files"></div><div class="cnt" id="cnt"></div>
 <p class="hint">${MAX_FILES}개까지 합쳐서 ${MAX_MB}MB 까지입니다. 잘못 고른 파일은 눌러서 뺍니다.</p></section>
-<details${v.name || v.reply || v.html ? ' open' : ''}><summary>더 설정하기 (보내는 이름 · 답장 주소 · HTML)</summary>
-<label>보내는 이름<input name="name" value="${val('name')}" placeholder="예: 영지 (비우면 주소만 보임)" maxlength="60"></label>
+<details${v.reply || v.html ? ' open' : ''}><summary>더 설정하기 (답장 주소 · HTML)</summary>
 <label>답장 받을 주소<input name="reply" type="email" inputmode="email" value="${val('reply')}" placeholder="받는 사람이 답장하면 갈 곳 (비우면 보낸 주소)"></label>
 <label class="chk"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> 본문을 HTML 로 보내기 (태그를 서식으로 씁니다)</label></details>
 <div class="go"><span class="from">Ctrl + Enter 로도 보냅니다</span><button>보내기</button></div>
@@ -77,12 +77,12 @@ ${log.length ? `<h3>최근 보낸 메일 · 누르면 그 내용으로 다시 �
 function ld(k){try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return{}}}
 function sv(k,o){try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}}
 function tot(){var n=0;[].forEach.call(fi.files,function(x){n+=x.size});return n}
-function pv(){q('#pv').textContent=(id.value||'아이디')+'@'+F.domain.value;var n=tot();cnt.textContent=fi.files.length?'첨부 '+fi.files.length+'개 · '+(n/1048576).toFixed(1)+'MB / ${MAX_MB}MB':'';cnt.className='cnt'+(n>LIM?' over':'')}
+function pv(){id.setCustomValidity(/^[a-z0-9._+-]*$/i.test(id.value)?'':'영문 아이디만 됩니다. 한글은 보내는 이름 칸에 쓰세요');q('#pv').textContent=(id.value||'아이디')+'@'+F.domain.value;var n=tot();cnt.textContent=fi.files.length?'첨부 '+fi.files.length+'개 · '+(n/1048576).toFixed(1)+'MB / ${MAX_MB}MB':'';cnt.className='cnt'+(n>LIM?' over':'')}
 var k=ld('mail-keep'),dr=ld('mail-draft');
 ${ok ? "try{localStorage.removeItem('mail-draft');dr={}}catch(e){}" : ""}
 KEEP.concat(DR).forEach(function(n){var o=KEEP.indexOf(n)>=0?k:dr;if(o[n]&&!F[n].value)F[n].value=o[n]});
 if(!${v.domain ? 'true' : 'false'}&&k.domain)F.domain.value=k.domain;
-if(F.name.value||F.reply.value)q('details').open=true;
+if(F.reply.value)q('details').open=true;
 F.addEventListener('input',function(){pv();var a={domain:F.domain.value},b={};KEEP.forEach(function(n){a[n]=F[n].value});DR.forEach(function(n){b[n]=F[n].value});sv('mail-keep',a);sv('mail-draft',b)});
 var dt=new DataTransfer();
 function show(){l.innerHTML='';[].forEach.call(dt.files,function(x,i){var c=document.createElement('span');c.textContent=x.name+' · '+(x.size<1e5?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB')+' ✕';c.title='빼기';c.onclick=function(){var n=new DataTransfer();[].forEach.call(dt.files,function(y,j){if(j!=i)n.items.add(y)});dt=n;fi.files=dt.files;show()};l.appendChild(c)});pv()}
@@ -117,7 +117,7 @@ export async function mailRoute(request, url, env) {
   if (files.length > MAX_FILES) return fail(`첨부는 ${MAX_FILES}개까지입니다`, 400);
   if (files.reduce((n, f) => n + f.size, 0) > MAX_MB * 1048576) return fail(`첨부 합계는 ${MAX_MB}MB까지입니다`, 400);
   if (!env.EMAIL) return fail('EMAIL 바인딩이 없습니다', 500);
-  if (!/^[\p{L}\p{N}._+-]{1,64}$/u.test(v.id ?? '') || !DOMAINS.includes(v.domain)) return fail('아이디는 글자(한글 포함)와 숫자와 . _ + - 만 되고 도메인은 목록에서 고릅니다', 400);
+  if (!/^[a-z0-9._+-]{1,64}$/i.test(v.id ?? '') || !DOMAINS.includes(v.domain)) return fail('아이디는 영문과 숫자와 . _ + - 만 됩니다 (한글은 보내는 이름에 쓰세요). 도메인은 목록에서 고릅니다', 400);
   const from = `${v.id}@${v.domain}`;
   const name = (v.name ?? '').replace(/["<>\\\r\n]/g, '');
   let err = '';
