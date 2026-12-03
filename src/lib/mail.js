@@ -3,7 +3,7 @@
 import { escapeHtml, htmlResponse } from './html.js';
 
 // 보낼 수 있는 도메인. Cloudflare Email Service 에 올린 것만 실제로 나간다. 도메인을 더하면 여기에 적는다
-const DOMAINS = ['usb.kr', 'bodcar.com', 'vuty.kr', 'seareal.kr', 'zakgong.com', 'scsi.kr'];
+const DOMAINS = ['usb.kr', 'bodcar.com', 'vuty.kr', 'seareal.kr', 'zakgong.com', 'scsi.kr', 'pemily.kr'];
 const MAX_FILES = 10;
 const MAX_MB = 24; // Cloudflare 한도는 본문 포함 합계 25MiB
 
