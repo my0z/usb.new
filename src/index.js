@@ -7,6 +7,7 @@ import { statsPage } from './views/stats.js';
 import { bestGroups, bestIndexPage, bestPage, bestUrl } from './views/best.js';
 import { dealsPage } from './views/deals.js';
 import { goPage } from './views/go.js';
+import { mailRoute } from './lib/mail.js';
 import { boardRoute, recentPosts, countVisit, exStats } from './lib/board.js';
 import { firecrawlCredits } from './lib/firecrawl.js';
 import { ASSET_VERSION, setTracking, setInlineCss } from './views/layout.js';
@@ -542,6 +543,12 @@ export default {
       const meta = { src: refHost && /(^|\.)usb\.kr$/.test(refHost) ? null : srcOf(refHost), cc: request.cf?.country === 'KR' ? '한국' : request.cf?.country ? '해외' : '알 수 없음', dev: /ipad|tablet/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua)) ? '태블릿' : /mobi|android|iphone|ipod/i.test(ua) ? '모바일' : 'PC', hr: String(new Date(Date.now() + 9 * 3600e3).getUTCHours()).padStart(2, '0') };
       if (!bot && path && path !== '/0' && ctx) ctx.waitUntil(getStore(env).recordVisit(path, returning, maskIp(request.headers.get('cf-connecting-ip') ?? ''), meta));
       return new Response(null, { status: 204, headers: returning ? {} : { 'set-cookie': 'uv=1; Max-Age=31536000; Path=/; Secure; SameSite=Lax' } });
+    }
+
+    // 작성 일시: 2026-12-03 18:57 — 관리자: 메일 발송. 캐시를 타지 않게 여기서 처리한다. ADMIN_KEY 가 없으면 열지 않는다
+    if (url.pathname === '/0/mail') {
+      if (!env?.ADMIN_KEY || !isAdmin(request, url, env)) return notFound(url);
+      return mailRoute(request, url, env);
     }
 
     // 관리자: 글 생성 요청 지우기 (대기 · 완료 · 실패 상관없이)

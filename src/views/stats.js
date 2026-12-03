@@ -198,6 +198,7 @@ export function statsPage({ canonical, summaries, visits = null, ga = null, gsc 
       <div><p class="eyebrow">운영 · ${new Date().toLocaleString('ko-KR', { ...KST, month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })} KST</p><h1 class="page-title">발행 현황</h1></div>
       <nav class="adm__links">
         <a href="/0">새로고침</a>
+        <a href="/0/mail">메일 보내기</a>
         <a href="/">사이트</a>
         <a href="/rss.xml">RSS</a>
         <a href="/healthz">healthz</a>
