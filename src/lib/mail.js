@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 21:38 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 21:41 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -91,7 +91,7 @@ export async function mailRoute(request, url, env) {
   if (files.length > MAX_FILES) return fail(`첨부는 ${MAX_FILES}개까지입니다`, 400);
   if (files.reduce((n, f) => n + f.size, 0) > MAX_MB * 1048576) return fail(`첨부 합계는 ${MAX_MB}MB까지입니다`, 400);
   if (!env.EMAIL) return fail('EMAIL 바인딩이 없습니다', 500);
-  if (!/^[a-z0-9._+-]{1,64}$/i.test(v.id ?? '') || !DOMAINS.includes(v.domain)) return fail('아이디는 영문과 숫자와 . _ + - 만 되고 도메인은 목록에서 고릅니다', 400);
+  if (!/^[\p{L}\p{N}._+-]{1,64}$/u.test(v.id ?? '') || !DOMAINS.includes(v.domain)) return fail('아이디는 글자(한글 포함)와 숫자와 . _ + - 만 되고 도메인은 목록에서 고릅니다', 400);
   const from = `${v.id}@${v.domain}`;
   const name = (v.name ?? '').replace(/["<>\\\r\n]/g, '');
   let err = '';
