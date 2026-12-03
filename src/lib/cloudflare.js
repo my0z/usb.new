@@ -35,8 +35,8 @@ async function cfGraphql(env, query, vars) {
 const over = (used, free) => Math.max(0, used - free);
 const ymd = (d) => d.toISOString().slice(0, 10);
 
-async function load(env) {
-  const now = new Date();
+// 작성 일시: 2026-12-03 20:11 — now 에 지난 시각을 주면 그 달 1일부터 그때까지를 계산한다 (전월 요금에 쓴다)
+async function load(env, now = new Date()) {
   const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const daysInMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
   const day = now.getUTCDate() + now.getUTCHours() / 24;
@@ -95,12 +95,20 @@ async function load(env) {
   };
 }
 
+// 작성 일시: 2026-12-03 20:11 — 이번 달에 전월 값(prev)을 붙인다. 전월 계산이 실패해도 이번 달은 보여 준다
+async function loadBoth(env) {
+  const now = new Date();
+  const prevEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 1);
+  const [cur, prev] = await Promise.all([load(env, now), load(env, prevEnd).catch((e) => ({ error: e.message }))]);
+  return { ...cur, prev };
+}
+
 /** 이번 달 Workers · D1 · Workers AI 사용량과 공개 요금 기준 예상 청구(기본료 포함). 설정이 없으면 null. ctx 를 주면 콜로 캐시도 같이 쓴다. */
 export async function cfUsage(env, ctx) {
   if (!cfConfigured(env)) return null;
   if (Date.now() - cache.at < TTL) return cache.data;
   try {
-    const data = await edgeCached(ctx, 'cf-usage', TTL / 1000, () => load(env));
+    const data = await edgeCached(ctx, 'cf-usage-v2', TTL / 1000, () => loadBoth(env));
     cache = { at: Date.now(), data };
     return data;
   } catch (e) {

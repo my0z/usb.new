@@ -313,7 +313,9 @@ export function statsPage({ canonical, summaries, visits = null, ga = null, gsc 
               ${kpi('이번 달 예상', usd(cf.usd), won(cf.krw), true)}
               ${kpi('월말 예상', usd(cf.projUsd), won(cf.projKrw))}
               ${kpi('기본료', usd(cf.base), 'Workers 유료 플랜')}
+              ${cf.prev && !cf.prev.error ? kpi(`전월(${Number(cf.prev.monthStart.slice(5, 7))}월) 추정`, usd(cf.prev.usd), won(cf.prev.krw)) : ''}
             </div>
+            ${cf.prev?.error || cf.prev?.missing?.length ? html`<p class="panel__note">전월 값이 빠졌거나 일부만 읽었다: ${cf.prev.error ?? cf.prev.missing.join(' · ')}</p>` : ''}
             ${cf.items.map(
               (x) => html`<div class="row">
                 <span class="row__l">${CF_LINK[x.name] ? html`<a href="${CF_LINK[x.name]}" target="_blank" rel="noopener">${x.name} ↗</a>` : x.name}<small>${num(Math.round(x.used * 100) / 100)}${x.unit} / 무료 ${num(Math.round(x.free))}</small></span>

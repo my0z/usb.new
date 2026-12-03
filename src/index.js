@@ -545,9 +545,10 @@ export default {
       return new Response(null, { status: 204, headers: returning ? {} : { 'set-cookie': 'uv=1; Max-Age=31536000; Path=/; Secure; SameSite=Lax' } });
     }
 
-    // 작성 일시: 2026-12-03 18:57 — 관리자: 메일 발송. 캐시를 타지 않게 여기서 처리한다. ADMIN_KEY 가 없으면 열지 않는다
+    // 작성 일시: 2026-12-03 20:11 — 관리자: 메일 발송. 캐시를 타지 않게 여기서 처리한다. ADMIN_KEY 가 없으면 열지 않고 이유를 알려준다
     if (url.pathname === '/0/mail') {
-      if (!env?.ADMIN_KEY || !isAdmin(request, url, env)) return notFound(url);
+      if (!env?.ADMIN_KEY) return page('<meta name="viewport" content="width=device-width"><p>ADMIN_KEY 시크릿이 없어 메일 보내기가 잠겨 있습니다</p>', { status: 503, cache: 'no-store', noindex: true });
+      if (!isAdmin(request, url, env)) return notFound(url);
       return mailRoute(request, url, env);
     }
 
