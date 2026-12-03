@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 21:54 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:15 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -11,7 +11,8 @@ function view(v, msg, status = 200, log = []) {
   const val = (n) => escapeHtml(v[n] ?? '');
   const ok = /^보냈/.test(msg);
   const dom = v.domain || DOMAINS[0];
-  const item = (r) => `<li class="${r.ok ? '' : 'bad'}"><i></i><div><b>${escapeHtml(r.subject)}</b><small>${escapeHtml(r.from_addr)} → ${escapeHtml(r.to_addr)}${r.files ? ` · 첨부 ${r.files}` : ''}${r.ok ? '' : ` · ${escapeHtml(r.err)}`}</small></div><time>${new Date(r.t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</time></li>`;
+  const item = (r) => { const [lp, dm] = String(r.from_addr).split('@'); return `<li class="${r.ok ? '' : 'bad'}" tabindex="0" title="눌러서 이 내용으로 다시 쓰기" data-id="${escapeHtml(lp)}" data-dom="${escapeHtml(dm ?? '')}" data-to="${escapeHtml(r.to_addr)}" data-sub="${escapeHtml(r.subject)}"><i></i><div><b>${escapeHtml(r.subject)}</b><small>${escapeHtml(r.from_addr)} → ${escapeHtml(r.to_addr)}${r.files ? ` · 첨부 ${r.files}` : ''}${r.ok ? '' : ` · ${escapeHtml(r.err)}`}</small></div><time>${new Date(r.t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</time></li>`; };
+  const rcpt = [...new Set(log.map((r) => r.to_addr))].map((x) => `<option value="${escapeHtml(x)}">`).join('');
   return htmlResponse(
     `<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>메일 보내기</title>
 <style>
@@ -64,7 +65,7 @@ button:disabled{opacity:.7;cursor:wait}button:disabled:after{content:"";width:13
 .hint{margin:10px 8px 0;font-size:12px;color:var(--sub);text-align:right}
 h2{margin:36px 8px 12px;color:var(--sub);font:400 11px system-ui;letter-spacing:.28em;text-transform:uppercase}
 .log{list-style:none;margin:0;padding:0}
-.log li{display:flex;align-items:center;gap:14px;padding:15px 24px;border-bottom:1px solid var(--line)}.log li:last-child{border:0}
+.log li{cursor:pointer;display:flex;align-items:center;gap:14px;padding:15px 24px;border-bottom:1px solid var(--line)}.log li:last-child{border:0}.log li:hover,.log li:focus{background:var(--soft);outline:0}.cnt.over{color:var(--bad);font-weight:700}
 .log i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 18%,transparent)}
 .log .bad i{background:var(--bad);box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 18%,transparent)}
 .log div{flex:1;min-width:0}.log b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 16px var(--serif)}
@@ -74,30 +75,39 @@ h2{margin:36px 8px 12px;color:var(--sub);font:400 11px system-ui;letter-spacing:
 <main><div class="hero"><a href="/0">‹ 관리자</a><span class="eyebrow">Compose</span><h1>메일 보내기</h1><div class="pv"><i id="av">?</i><span id="pv">아이디@${escapeHtml(dom)}</span></div></div>
 ${msg ? `<p class="toast${ok ? ' ok' : ''}">${ok ? '✓' : '!'} ${escapeHtml(msg)}</p>` : ''}
 <form class="card" method="post" action="/0/mail" enctype="multipart/form-data">
-<label class="f"><span>아이디</span><input name="id" value="${val('id')}" placeholder="한글도 됩니다" required autocapitalize="off" maxlength="64"><b class="at">@</b></label>
+<label class="f"><span>아이디</span><input name="id" value="${val('id')}" placeholder="한글도 됩니다" required autocapitalize="off" autocomplete="off" maxlength="64"><b class="at">@</b></label>
 <div class="f dm"><span>도메인</span><div class="chips">${DOMAINS.map((d) => `<label><input type="radio" name="domain" value="${d}"${d === dom ? ' checked' : ''}><b>${d}</b></label>`).join('')}</div></div>
 <label class="f"><span>이름</span><input name="name" value="${val('name')}" placeholder="보내는 이름 (선택)" maxlength="60"></label>
-<label class="f"><span>받는 사람</span><input name="to" type="email" value="${val('to')}" placeholder="name@example.com" required></label>
-<label class="f"><span>답장</span><input name="reply" type="email" value="${val('reply')}" placeholder="답장 받을 주소 (선택)"></label>
+<label class="f"><span>받는 사람</span><input name="to" type="email" list="rc" inputmode="email" autocomplete="off" value="${val('to')}" placeholder="name@example.com (쉼표 없이 한 명)" required><datalist id="rc">${rcpt}</datalist></label>
+<label class="f"><span>답장</span><input name="reply" type="email" inputmode="email" value="${val('reply')}" placeholder="답장 받을 주소 (선택)"></label>
 <label class="f"><span>제목</span><input name="subject" value="${val('subject')}" placeholder="제목" required maxlength="200"></label>
 <textarea name="text" placeholder="내용을 쓰세요" required>${val('text')}</textarea>
 <div id="files"></div>
 <div class="bar"><label class="drop" id="drop">＋ 파일 첨부 (${MAX_FILES}개 · ${MAX_MB}MB)<input type="file" name="files" multiple></label>
-<label class="chk"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> HTML</label><span class="cnt" id="cnt"></span><button>보내기</button></div>
-</form><p class="hint">Ctrl + Enter 로 바로 보내기 · 쓰던 내용은 자동 저장됩니다</p>
+<label class="chk" title="체크하면 본문의 HTML 태그가 서식으로 나갑니다"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> HTML 본문</label><span class="cnt" id="cnt"></span><button>보내기</button></div>
+</form><p class="hint">Ctrl + Enter 로 바로 보내기 · 쓰던 내용과 보내는 사람은 기억됩니다 · 아래 기록을 누르면 다시 쓰기</p>
 ${log.length ? `<h2>최근 보낸 메일</h2><ul class="log card">${log.map(item).join('')}</ul>` : ''}</main>
-<script>(function(){var q=function(s){return document.querySelector(s)},F=q('form'),id=F.id,t=F.text,fi=q('[type=file]'),l=q('#files'),d=q('#drop'),K='mail-draft',S=['id','name','to','reply','subject','text'];
-function pv(){var x=F.domain.value||F.domain[0].value;q('#pv').textContent=(id.value||'아이디')+'@'+x;q('#av').textContent=(id.value||'?').charAt(0).toUpperCase();q('#cnt').textContent=t.value?t.value.length+'자':''}
-${ok ? "try{localStorage.removeItem(K)}catch(e){}" : `try{var o=JSON.parse(localStorage.getItem(K)||'{}');S.forEach(function(n){if(o[n]&&!F[n].value)F[n].value=o[n]});if(o.domain&&${v.domain ? 'false' : 'true'})[].forEach.call(F.domain,function(r){r.checked=r.value==o.domain})}catch(e){}`}
-F.addEventListener('input',function(){pv();try{var o={domain:F.domain.value};S.forEach(function(n){o[n]=F[n].value});localStorage.setItem(K,JSON.stringify(o))}catch(e){}});
+<script>(function(){var q=function(s){return document.querySelector(s)},F=q('form'),id=F.id,t=F.text,fi=q('[type=file]'),l=q('#files'),d=q('#drop'),cnt=q('#cnt'),LIM=${MAX_MB}*1048576,KEEP=['id','name','reply'],DR=['to','subject','text'];
+function ld(k){try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return{}}}
+function sv(k,o){try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}}
+function tot(){var n=0;[].forEach.call(fi.files,function(x){n+=x.size});return n}
+function pv(){var x=F.domain.value||F.domain[0].value;q('#pv').textContent=(id.value||'아이디')+'@'+x;q('#av').textContent=(id.value||'?').charAt(0).toUpperCase();var n=tot(),a=[];if(fi.files.length)a.push('첨부 '+fi.files.length+'개 '+(n/1048576).toFixed(1)+'MB');if(t.value)a.push(t.value.length+'자');cnt.textContent=a.join(' · ');cnt.className='cnt'+(n>LIM?' over':'')}
+var k=ld('mail-keep'),dr=ld('mail-draft'),srv=${v.domain ? 'true' : 'false'};
+${ok ? "try{localStorage.removeItem('mail-draft');dr={}}catch(e){}" : ""}
+KEEP.concat(DR).forEach(function(n){var o=KEEP.indexOf(n)>=0?k:dr;if(o[n]&&!F[n].value)F[n].value=o[n]});
+if(!srv&&k.domain)[].forEach.call(F.domain,function(r){r.checked=r.value==k.domain});
+F.addEventListener('input',function(){pv();var a={domain:F.domain.value},b={};KEEP.forEach(function(n){a[n]=F[n].value});DR.forEach(function(n){b[n]=F[n].value});sv('mail-keep',a);sv('mail-draft',b)});
 var dt=new DataTransfer();
-function show(){l.innerHTML='';[].forEach.call(dt.files,function(x,i){var c=document.createElement('span');c.textContent=x.name+' · '+(x.size<1e5?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB')+' ✕';c.style.cursor='pointer';c.title='빼기';c.onclick=function(){var n=new DataTransfer();[].forEach.call(dt.files,function(y,j){if(j!=i)n.items.add(y)});dt=n;fi.files=dt.files;show()};l.appendChild(c)})}
+function show(){l.innerHTML='';[].forEach.call(dt.files,function(x,i){var c=document.createElement('span');c.textContent=x.name+' · '+(x.size<1e5?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB')+' ✕';c.style.cursor='pointer';c.title='빼기';c.onclick=function(){var n=new DataTransfer();[].forEach.call(dt.files,function(y,j){if(j!=i)n.items.add(y)});dt=n;fi.files=dt.files;show();pv()};l.appendChild(c)});pv()}
 function add(fs){[].forEach.call(fs,function(x){var dup=[].some.call(dt.files,function(y){return y.name==x.name&&y.size==x.size});if(!dup&&dt.files.length<${MAX_FILES})dt.items.add(x)});fi.files=dt.files;show()}
 fi.onchange=function(){add(fi.files)};
 d.ondragover=function(e){e.preventDefault();d.classList.add('on')};d.ondragleave=function(){d.classList.remove('on')};
 d.ondrop=function(e){e.preventDefault();d.classList.remove('on');add(e.dataTransfer.files)};
-F.onsubmit=function(){q('button').disabled=true};
-document.onkeydown=function(e){if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();F.requestSubmit()}};pv()})()</script></html>`,
+F.onsubmit=function(e){if(tot()>LIM){e.preventDefault();alert('첨부 합계가 ${MAX_MB}MB 를 넘습니다. 파일을 빼 주세요.');return}var b=q('button');b.disabled=true;b.firstChild.nodeValue='보내는 중'};
+document.onkeydown=function(e){if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();F.requestSubmit()}};
+function re(li){id.value=li.dataset.id;[].forEach.call(F.domain,function(r){r.checked=r.value==li.dataset.dom});F.to.value=li.dataset.to;F.subject.value=li.dataset.sub;pv();F.dispatchEvent(new Event('input'));scrollTo({top:0,behavior:'smooth'});t.focus()}
+[].forEach.call(document.querySelectorAll('.log li'),function(li){li.onclick=function(){re(li)};li.onkeydown=function(e){if(e.key=='Enter')re(li)}});
+pv();var e=[id,F.to,F.subject,t].filter(function(x){return!x.value})[0];if(e&&!${msg && !ok ? 'true' : 'false'})e.focus()})()</script></html>`,
     { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
   );
 }
@@ -116,7 +126,7 @@ export async function mailRoute(request, url, env) {
   const form = await request.formData();
   const files = form.getAll('files').filter((f) => typeof f !== 'string' && f.size > 0);
   const v = Object.fromEntries([...form].filter(([, x]) => typeof x === 'string').map(([k, x]) => [k, x.trim()]));
-  const fail = async (msg, status) => view(v, msg, status, await recent(env));
+  const fail = async (msg, status) => view(v, files.length ? `${msg} · 첨부 파일은 다시 선택해 주세요` : msg, status, await recent(env));
   if (files.length > MAX_FILES) return fail(`첨부는 ${MAX_FILES}개까지입니다`, 400);
   if (files.reduce((n, f) => n + f.size, 0) > MAX_MB * 1048576) return fail(`첨부 합계는 ${MAX_MB}MB까지입니다`, 400);
   if (!env.EMAIL) return fail('EMAIL 바인딩이 없습니다', 500);
