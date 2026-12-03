@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:15 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:20 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -11,103 +11,90 @@ function view(v, msg, status = 200, log = []) {
   const val = (n) => escapeHtml(v[n] ?? '');
   const ok = /^보냈/.test(msg);
   const dom = v.domain || DOMAINS[0];
-  const item = (r) => { const [lp, dm] = String(r.from_addr).split('@'); return `<li class="${r.ok ? '' : 'bad'}" tabindex="0" title="눌러서 이 내용으로 다시 쓰기" data-id="${escapeHtml(lp)}" data-dom="${escapeHtml(dm ?? '')}" data-to="${escapeHtml(r.to_addr)}" data-sub="${escapeHtml(r.subject)}"><i></i><div><b>${escapeHtml(r.subject)}</b><small>${escapeHtml(r.from_addr)} → ${escapeHtml(r.to_addr)}${r.files ? ` · 첨부 ${r.files}` : ''}${r.ok ? '' : ` · ${escapeHtml(r.err)}`}</small></div><time>${new Date(r.t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</time></li>`; };
+  const item = (r) => { const [lp, dm] = String(r.from_addr).split('@'); return `<li class="${r.ok ? '' : 'bad'}" tabindex="0" title="눌러서 이 내용으로 다시 쓰기" data-id="${escapeHtml(lp)}" data-dom="${escapeHtml(dm ?? '')}" data-to="${escapeHtml(r.to_addr)}" data-sub="${escapeHtml(r.subject)}"><div><b>${escapeHtml(r.subject)}</b><small>${escapeHtml(r.to_addr)}${r.files ? ` · 첨부 ${r.files}` : ''}${r.ok ? '' : ` · 실패 ${escapeHtml(r.err)}`}</small></div><time>${new Date(r.t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</time></li>`; };
   const rcpt = [...new Set(log.map((r) => r.to_addr))].map((x) => `<option value="${escapeHtml(x)}">`).join('');
   return htmlResponse(
     `<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>메일 보내기</title>
 <style>
-:root{color-scheme:light dark;--bg:#f3efe8;--card:#fffdf9;--line:#e6dfd3;--ink:#1b1a17;--sub:#8a8274;--gold:#a07c45;--gold2:#d6b878;--soft:#faf6ee;--ok:#3f7d58;--bad:#b4443a;--serif:ui-serif,"Iowan Old Style","Apple Myungjo","Noto Serif KR","Nanum Myeongjo",Georgia,serif}
-@media(prefers-color-scheme:dark){:root{--bg:#0b0a09;--card:#14120f;--line:#2a261f;--ink:#f1ece1;--sub:#8f8776;--gold:#d6b878;--gold2:#f0dba6;--soft:#1a1713;--ok:#6fbf8b;--bad:#e07a6e}}
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--line:#dfe2e8;--ink:#17191e;--sub:#6b7280;--acc:#2563eb;--ok:#047857;--bad:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1013;--card:#16191e;--line:#292e36;--ink:#eceef2;--sub:#98a0ad;--acc:#6ea0ff;--ok:#34d399;--bad:#f87171}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;padding:28px 16px 64px;background:radial-gradient(700px 360px at 50% -80px,color-mix(in srgb,var(--gold) 16%,transparent),transparent),var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:680px;margin:0 auto}
-.hero{position:relative;margin-bottom:18px;padding:30px 30px 26px;border-radius:26px;color:#f1ece1;background:linear-gradient(160deg,#1d1a15,#0d0c0a);border:1px solid #3a3326;box-shadow:0 30px 60px -30px rgba(0,0,0,.55),inset 0 1px 0 rgba(214,184,120,.25)}
-.hero:before{content:"";position:absolute;inset:7px;border:1px solid rgba(214,184,120,.22);border-radius:20px;pointer-events:none}
-.hero:after{content:"";position:absolute;right:-40px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(214,184,120,.28),transparent 70%)}
-.hero a{position:absolute;right:26px;top:24px;z-index:1;color:rgba(241,236,225,.55);text-decoration:none;font-size:12px;letter-spacing:.12em}.hero a:hover{color:var(--gold2)}
-.eyebrow{display:block;margin-bottom:6px;color:var(--gold2);font-size:11px;letter-spacing:.32em;text-transform:uppercase}
-.hero h1{margin:0 0 22px;font:400 30px/1.15 var(--serif);letter-spacing:-.3px}
-.pv{position:relative;z-index:1;display:inline-flex;align-items:center;gap:12px;max-width:100%}
-.pv i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#1b1a17;font:600 17px var(--serif);font-style:normal;background:linear-gradient(135deg,#f0dba6,#b08d57);box-shadow:0 0 0 3px rgba(214,184,120,.25)}
-.pv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 17px var(--serif);color:#f1ece1}
-.toast{display:flex;gap:10px;margin:0 0 18px;padding:14px 18px;border-radius:16px;font-weight:600;border:1px solid var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--card));animation:in .4s ease}
-.toast.ok{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--card))}
-@keyframes in{from{opacity:0;transform:translateY(-8px)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 30px 60px -36px rgba(40,30,10,.35);overflow:hidden}
-.f{display:flex;align-items:center;gap:14px;padding:0 28px;border-bottom:1px solid var(--line);transition:background .2s}
-.f>span{flex:none;width:64px;color:var(--sub);font-size:11px;letter-spacing:.16em;text-transform:uppercase}
-.f input{flex:1;min-width:0;padding:18px 0;font:inherit;color:var(--ink);background:none;border:0;outline:0}
-.f input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--sub) 65%,transparent)}
-.f:focus-within{background:var(--soft);box-shadow:inset 2px 0 var(--gold)}
-.f:focus-within>span{color:var(--gold)}
-.f.dm{align-items:flex-start;padding-top:15px;padding-bottom:15px}.f.dm>span{padding-top:8px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;flex:1}
-.chips label{cursor:pointer}.chips input{position:absolute;opacity:0;pointer-events:none}
-.chips b{display:block;padding:7px 15px;border-radius:999px;font-weight:500;font-size:13px;border:1px solid var(--line);color:var(--sub);transition:.2s}
-.chips label:hover b{border-color:var(--gold);color:var(--ink)}
-.chips input:checked+b{color:#1b1a17;border-color:transparent;background:linear-gradient(135deg,#f0dba6,#c9a463);box-shadow:0 6px 16px -8px #b08d57}
-.chips input:focus-visible+b{outline:2px solid var(--gold);outline-offset:2px}
-.at{flex:none;color:var(--gold);font:400 18px var(--serif)}
-textarea{display:block;width:100%;min-height:260px;padding:22px 28px;font:400 16px/1.85 var(--serif);color:var(--ink);background:none;border:0;outline:0;resize:vertical}
-textarea:focus{background:var(--soft)}
-#files{display:flex;flex-wrap:wrap;gap:8px}#files:not(:empty){padding:14px 28px 0}
-#files span{padding:6px 13px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:var(--soft);transition:.15s}#files span:hover{border-color:var(--bad);color:var(--bad)}
-.bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:18px 28px;border-top:1px solid var(--line)}
-.drop{display:flex;align-items:center;gap:8px;padding:10px 17px;border:1px dashed var(--sub);border-radius:999px;color:var(--sub);font-size:13px;cursor:pointer;transition:.2s}
-.drop:hover,.drop.on{border-color:var(--gold);color:var(--gold);background:var(--soft)}.drop input{display:none}
-.chk{display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.06em;color:var(--sub);cursor:pointer}.chk input{accent-color:var(--gold)}
-.cnt{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
-button{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;margin-left:auto;padding:14px 34px;font:600 14px system-ui;letter-spacing:.14em;color:#1b1a17;background:linear-gradient(135deg,#f0dba6,#c9a463 60%,#b08d57);border:0;border-radius:999px;cursor:pointer;box-shadow:0 14px 28px -14px #b08d57;transition:transform .15s,box-shadow .15s}
-button:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-120%);transition:transform .6s}
-button:hover{transform:translateY(-2px);box-shadow:0 18px 30px -14px #b08d57}button:hover:before{transform:translateX(120%)}button:active{transform:none}
-button:disabled{opacity:.7;cursor:wait}button:disabled:after{content:"";width:13px;height:13px;border:2px solid rgba(27,26,23,.3);border-top-color:#1b1a17;border-radius:50%;animation:sp .7s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-.hint{margin:10px 8px 0;font-size:12px;color:var(--sub);text-align:right}
-h2{margin:36px 8px 12px;color:var(--sub);font:400 11px system-ui;letter-spacing:.28em;text-transform:uppercase}
-.log{list-style:none;margin:0;padding:0}
-.log li{cursor:pointer;display:flex;align-items:center;gap:14px;padding:15px 24px;border-bottom:1px solid var(--line)}.log li:last-child{border:0}.log li:hover,.log li:focus{background:var(--soft);outline:0}.cnt.over{color:var(--bad);font-weight:700}
-.log i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 18%,transparent)}
-.log .bad i{background:var(--bad);box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 18%,transparent)}
-.log div{flex:1;min-width:0}.log b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 16px var(--serif)}
-.log small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}.log time{flex:none;font-size:12px;color:var(--sub)}
-@media(max-width:520px){.hero{padding:26px 22px 22px}.hero h1{font-size:25px}.f{padding:0 18px}.f>span{width:52px}textarea{padding:18px}.bar{padding:14px 18px}#files:not(:empty){padding:12px 18px 0}}
+body{margin:0;padding:24px 16px 60px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif}
+main{max-width:600px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
+h1{margin:0;font-size:22px}header a{color:var(--sub);font-size:14px;text-decoration:none}
+.toast{margin:0 0 16px;padding:12px 14px;border-radius:10px;border:1px solid var(--bad);color:var(--bad);font-weight:600}.toast.ok{border-color:var(--ok);color:var(--ok)}
+form,.log{background:var(--card);border:1px solid var(--line);border-radius:14px}
+section{padding:18px 20px;border-bottom:1px solid var(--line)}
+h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px}
+h2 i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font:700 12px system-ui;font-style:normal}
+.hint{margin:6px 0 0;font-size:13px;color:var(--sub)}
+.row{display:flex;gap:8px;align-items:center}
+input,select,textarea{width:100%;padding:11px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);border-color:transparent}
+input[type=checkbox],input[type=file]{width:auto}
+select{flex:none;width:auto;max-width:48%}.at{flex:none;color:var(--sub)}
+input+input,.row+.hint+input,label+label{margin-top:10px}
+textarea{min-height:200px;margin-top:10px;resize:vertical}
+details{padding:14px 20px;border-bottom:1px solid var(--line)}summary{cursor:pointer;font-size:14px;color:var(--sub)}
+details label{display:block;margin-top:12px;font-size:14px}
+.chk{display:flex;gap:8px;align-items:center}
+.drop{display:inline-block;padding:9px 14px;border:1px dashed var(--sub);border-radius:10px;color:var(--sub);font-size:14px;cursor:pointer}.drop.on,.drop:hover{border-color:var(--acc);color:var(--acc)}.drop input{display:none}
+#files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#files span{padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer}#files span:hover{border-color:var(--bad);color:var(--bad)}
+.cnt{margin-top:8px;font-size:13px;color:var(--sub)}.cnt.over{color:var(--bad);font-weight:700}
+.go{display:flex;align-items:center;gap:12px;padding:16px 20px}
+button{margin-left:auto;padding:12px 30px;font:inherit;font-weight:700;color:#fff;background:var(--acc);border:0;border-radius:10px;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+.from{font-size:14px;color:var(--sub)}.from b{color:var(--ink)}
+h3{margin:28px 4px 8px;font-size:14px;color:var(--sub)}
+.log{list-style:none;margin:0;padding:0}.log li{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);cursor:pointer}.log li:last-child{border:0}.log li:hover,.log li:focus{background:var(--bg);outline:0}
+.log div{flex:1;min-width:0}.log b,.log small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.log small,.log time{font-size:13px;color:var(--sub)}.log .bad b{color:var(--bad)}
 </style>
-<main><div class="hero"><a href="/0">‹ 관리자</a><span class="eyebrow">Compose</span><h1>메일 보내기</h1><div class="pv"><i id="av">?</i><span id="pv">아이디@${escapeHtml(dom)}</span></div></div>
-${msg ? `<p class="toast${ok ? ' ok' : ''}">${ok ? '✓' : '!'} ${escapeHtml(msg)}</p>` : ''}
-<form class="card" method="post" action="/0/mail" enctype="multipart/form-data">
-<label class="f"><span>아이디</span><input name="id" value="${val('id')}" placeholder="한글도 됩니다" required autocapitalize="off" autocomplete="off" maxlength="64"><b class="at">@</b></label>
-<div class="f dm"><span>도메인</span><div class="chips">${DOMAINS.map((d) => `<label><input type="radio" name="domain" value="${d}"${d === dom ? ' checked' : ''}><b>${d}</b></label>`).join('')}</div></div>
-<label class="f"><span>이름</span><input name="name" value="${val('name')}" placeholder="보내는 이름 (선택)" maxlength="60"></label>
-<label class="f"><span>받는 사람</span><input name="to" type="email" list="rc" inputmode="email" autocomplete="off" value="${val('to')}" placeholder="name@example.com (쉼표 없이 한 명)" required><datalist id="rc">${rcpt}</datalist></label>
-<label class="f"><span>답장</span><input name="reply" type="email" inputmode="email" value="${val('reply')}" placeholder="답장 받을 주소 (선택)"></label>
-<label class="f"><span>제목</span><input name="subject" value="${val('subject')}" placeholder="제목" required maxlength="200"></label>
+<main><header><h1>메일 보내기</h1><a href="/0">‹ 관리자</a></header>
+${msg ? `<p class="toast${ok ? ' ok' : ''}">${ok ? '✓ ' : ''}${escapeHtml(msg)}</p>` : ''}
+<form method="post" action="/0/mail" enctype="multipart/form-data">
+<section><h2><i>1</i>누구 이름으로 보낼까요</h2>
+<div class="row"><input name="id" value="${val('id')}" placeholder="아이디 (한글도 됩니다)" required autocapitalize="off" autocomplete="off" maxlength="64"><span class="at">@</span><select name="domain">${DOMAINS.map((d) => `<option${d === dom ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
+<p class="hint">받는 사람에게 <b id="pv">아이디@${escapeHtml(dom)}</b> 로 보입니다. 한 번 정하면 다음에도 기억합니다.</p></section>
+<section><h2><i>2</i>누구에게 보낼까요</h2>
+<input name="to" type="email" list="rc" inputmode="email" autocomplete="off" value="${val('to')}" placeholder="받는 사람 메일 주소" required><datalist id="rc">${rcpt}</datalist>
+<p class="hint">한 명만 쓰세요. 전에 보낸 주소는 쓰는 중에 목록으로 나옵니다.</p></section>
+<section><h2><i>3</i>무슨 내용인가요</h2>
+<input name="subject" value="${val('subject')}" placeholder="제목" required maxlength="200">
 <textarea name="text" placeholder="내용을 쓰세요" required>${val('text')}</textarea>
-<div id="files"></div>
-<div class="bar"><label class="drop" id="drop">＋ 파일 첨부 (${MAX_FILES}개 · ${MAX_MB}MB)<input type="file" name="files" multiple></label>
-<label class="chk" title="체크하면 본문의 HTML 태그가 서식으로 나갑니다"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> HTML 본문</label><span class="cnt" id="cnt"></span><button>보내기</button></div>
-</form><p class="hint">Ctrl + Enter 로 바로 보내기 · 쓰던 내용과 보내는 사람은 기억됩니다 · 아래 기록을 누르면 다시 쓰기</p>
-${log.length ? `<h2>최근 보낸 메일</h2><ul class="log card">${log.map(item).join('')}</ul>` : ''}</main>
+<p class="hint">쓰다 닫아도 이 브라우저에 남아 있습니다.</p></section>
+<section><h2><i>4</i>파일을 붙일까요 <small style="font-weight:400;color:var(--sub)">(선택)</small></h2>
+<label class="drop" id="drop">파일 고르기 또는 끌어놓기<input type="file" name="files" multiple></label>
+<div id="files"></div><div class="cnt" id="cnt"></div>
+<p class="hint">${MAX_FILES}개까지 합쳐서 ${MAX_MB}MB 까지입니다. 잘못 고른 파일은 눌러서 뺍니다.</p></section>
+<details${v.name || v.reply || v.html ? ' open' : ''}><summary>더 설정하기 (보내는 이름 · 답장 주소 · HTML)</summary>
+<label>보내는 이름<input name="name" value="${val('name')}" placeholder="예: 영지 (비우면 주소만 보임)" maxlength="60"></label>
+<label>답장 받을 주소<input name="reply" type="email" inputmode="email" value="${val('reply')}" placeholder="받는 사람이 답장하면 갈 곳 (비우면 보낸 주소)"></label>
+<label class="chk"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> 본문을 HTML 로 보내기 (태그를 서식으로 씁니다)</label></details>
+<div class="go"><span class="from">Ctrl + Enter 로도 보냅니다</span><button>보내기</button></div>
+</form>
+${log.length ? `<h3>최근 보낸 메일 · 누르면 그 내용으로 다시 쓰기</h3><ul class="log">${log.map(item).join('')}</ul>` : ''}</main>
 <script>(function(){var q=function(s){return document.querySelector(s)},F=q('form'),id=F.id,t=F.text,fi=q('[type=file]'),l=q('#files'),d=q('#drop'),cnt=q('#cnt'),LIM=${MAX_MB}*1048576,KEEP=['id','name','reply'],DR=['to','subject','text'];
 function ld(k){try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return{}}}
 function sv(k,o){try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}}
 function tot(){var n=0;[].forEach.call(fi.files,function(x){n+=x.size});return n}
-function pv(){var x=F.domain.value||F.domain[0].value;q('#pv').textContent=(id.value||'아이디')+'@'+x;q('#av').textContent=(id.value||'?').charAt(0).toUpperCase();var n=tot(),a=[];if(fi.files.length)a.push('첨부 '+fi.files.length+'개 '+(n/1048576).toFixed(1)+'MB');if(t.value)a.push(t.value.length+'자');cnt.textContent=a.join(' · ');cnt.className='cnt'+(n>LIM?' over':'')}
-var k=ld('mail-keep'),dr=ld('mail-draft'),srv=${v.domain ? 'true' : 'false'};
+function pv(){q('#pv').textContent=(id.value||'아이디')+'@'+F.domain.value;var n=tot();cnt.textContent=fi.files.length?'첨부 '+fi.files.length+'개 · '+(n/1048576).toFixed(1)+'MB / ${MAX_MB}MB':'';cnt.className='cnt'+(n>LIM?' over':'')}
+var k=ld('mail-keep'),dr=ld('mail-draft');
 ${ok ? "try{localStorage.removeItem('mail-draft');dr={}}catch(e){}" : ""}
 KEEP.concat(DR).forEach(function(n){var o=KEEP.indexOf(n)>=0?k:dr;if(o[n]&&!F[n].value)F[n].value=o[n]});
-if(!srv&&k.domain)[].forEach.call(F.domain,function(r){r.checked=r.value==k.domain});
+if(!${v.domain ? 'true' : 'false'}&&k.domain)F.domain.value=k.domain;
+if(F.name.value||F.reply.value)q('details').open=true;
 F.addEventListener('input',function(){pv();var a={domain:F.domain.value},b={};KEEP.forEach(function(n){a[n]=F[n].value});DR.forEach(function(n){b[n]=F[n].value});sv('mail-keep',a);sv('mail-draft',b)});
 var dt=new DataTransfer();
-function show(){l.innerHTML='';[].forEach.call(dt.files,function(x,i){var c=document.createElement('span');c.textContent=x.name+' · '+(x.size<1e5?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB')+' ✕';c.style.cursor='pointer';c.title='빼기';c.onclick=function(){var n=new DataTransfer();[].forEach.call(dt.files,function(y,j){if(j!=i)n.items.add(y)});dt=n;fi.files=dt.files;show();pv()};l.appendChild(c)});pv()}
+function show(){l.innerHTML='';[].forEach.call(dt.files,function(x,i){var c=document.createElement('span');c.textContent=x.name+' · '+(x.size<1e5?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB')+' ✕';c.title='빼기';c.onclick=function(){var n=new DataTransfer();[].forEach.call(dt.files,function(y,j){if(j!=i)n.items.add(y)});dt=n;fi.files=dt.files;show()};l.appendChild(c)});pv()}
 function add(fs){[].forEach.call(fs,function(x){var dup=[].some.call(dt.files,function(y){return y.name==x.name&&y.size==x.size});if(!dup&&dt.files.length<${MAX_FILES})dt.items.add(x)});fi.files=dt.files;show()}
 fi.onchange=function(){add(fi.files)};
 d.ondragover=function(e){e.preventDefault();d.classList.add('on')};d.ondragleave=function(){d.classList.remove('on')};
 d.ondrop=function(e){e.preventDefault();d.classList.remove('on');add(e.dataTransfer.files)};
-F.onsubmit=function(e){if(tot()>LIM){e.preventDefault();alert('첨부 합계가 ${MAX_MB}MB 를 넘습니다. 파일을 빼 주세요.');return}var b=q('button');b.disabled=true;b.firstChild.nodeValue='보내는 중'};
+F.onsubmit=function(e){if(tot()>LIM){e.preventDefault();alert('첨부 합계가 ${MAX_MB}MB 를 넘습니다. 파일을 빼 주세요.');return}var b=q('button');b.disabled=true;b.textContent='보내는 중'};
 document.onkeydown=function(e){if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();F.requestSubmit()}};
-function re(li){id.value=li.dataset.id;[].forEach.call(F.domain,function(r){r.checked=r.value==li.dataset.dom});F.to.value=li.dataset.to;F.subject.value=li.dataset.sub;pv();F.dispatchEvent(new Event('input'));scrollTo({top:0,behavior:'smooth'});t.focus()}
+function re(li){id.value=li.dataset.id;F.domain.value=li.dataset.dom;F.to.value=li.dataset.to;F.subject.value=li.dataset.sub;F.dispatchEvent(new Event('input'));scrollTo({top:0,behavior:'smooth'});t.focus()}
 [].forEach.call(document.querySelectorAll('.log li'),function(li){li.onclick=function(){re(li)};li.onkeydown=function(e){if(e.key=='Enter')re(li)}});
-pv();var e=[id,F.to,F.subject,t].filter(function(x){return!x.value})[0];if(e&&!${msg && !ok ? 'true' : 'false'})e.focus()})()</script></html>`,
+F.domain.onchange=pv;pv();var e=[id,F.to,F.subject,t].filter(function(x){return!x.value})[0];if(e&&!${msg && !ok ? 'true' : 'false'})e.focus()})()</script></html>`,
     { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
   );
 }
