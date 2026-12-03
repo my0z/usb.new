@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:33 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:38 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -26,6 +26,12 @@ h1{margin:0;font-size:26px;letter-spacing:-.5px}h1 span{background:linear-gradie
 header a{padding:6px 12px;border-radius:999px;color:var(--sub);font-size:13px;text-decoration:none;background:color-mix(in srgb,var(--card) 70%,transparent);border:1px solid var(--line)}header a:hover{color:var(--ink)}
 .toast{display:flex;gap:10px;margin:0 0 16px;padding:14px 18px;border-radius:16px;font-weight:600;color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card));border:1px solid color-mix(in srgb,var(--bad) 45%,transparent);animation:in .4s ease}
 .toast.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,var(--card));border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.pop{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(8px);cursor:pointer;animation:fade .25s ease}
+.pop>div{display:grid;justify-items:center;gap:10px;padding:44px 64px;border-radius:32px;background:var(--card);border:1px solid var(--line);box-shadow:0 40px 80px -30px rgba(40,50,120,.5);animation:pp .4s cubic-bezier(.2,1.4,.4,1)}
+.pop i{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;color:#fff;font:700 44px system-ui;font-style:normal;background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 18px 36px -14px #059669}
+.pop b{font-size:34px;letter-spacing:-.5px}.pop small{color:var(--sub);font-size:14px}
+.pop.off{opacity:0;pointer-events:none;transition:opacity .3s}
+@keyframes fade{from{opacity:0}}@keyframes pp{from{opacity:0;transform:scale(.7)}}
 @keyframes in{from{opacity:0;transform:translateY(-8px)}}
 form{display:grid;gap:14px}
 section,details,.go,.log{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh)}
@@ -62,7 +68,8 @@ h3{margin:34px 6px 10px;font-size:14px;color:var(--sub);font-weight:600}
 @media(max-width:480px){section{padding:18px 16px 16px}details{padding:2px 16px}.go{padding:14px 16px}select{max-width:44%}}
 </style>
 <main><header><h1>메일 <span>보내기</span></h1><a href="/0">‹ 관리자</a></header>
-${msg ? `<p class="toast${ok ? ' ok' : ''}">${ok ? '✓ ' : ''}${escapeHtml(msg)}</p>` : ''}
+${msg && !ok ? `<p class="toast">${escapeHtml(msg)}</p>` : ''}
+${ok ? `<div class="pop" id="pop" role="status"><div><i>✓</i><b>${escapeHtml(msg)}</b><small>화면을 누르면 닫힙니다</small></div></div>` : ''}
 <form method="post" action="/0/mail" enctype="multipart/form-data">
 <section><h2><i>1</i>누구 이름으로 보낼까요</h2>
 <div class="row"><input name="id" value="${val('id')}" placeholder="영문 아이디 (예: hello)" required autocapitalize="off" autocomplete="off" maxlength="64"><span class="at">@</span><select name="domain">${DOMAINS.map((d) => `<option${d === dom ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
@@ -103,7 +110,8 @@ fi.onchange=function(){add(fi.files)};
 d.ondragover=function(e){e.preventDefault();d.classList.add('on')};d.ondragleave=function(){d.classList.remove('on')};
 d.ondrop=function(e){e.preventDefault();d.classList.remove('on');add(e.dataTransfer.files)};
 F.onsubmit=function(e){if(tot()>LIM){e.preventDefault();alert('첨부 합계가 ${MAX_MB}MB 를 넘습니다. 파일을 빼 주세요.');return}var b=q('button');b.disabled=true;b.textContent='보내는 중'};
-document.onkeydown=function(e){if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();F.requestSubmit()}};
+var po=q('#pop');if(po){var cl=function(){po.classList.add('off')};po.onclick=cl;setTimeout(cl,2800)}
+document.onkeydown=function(e){if(e.key=='Escape'&&po)po.classList.add('off');if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();F.requestSubmit()}};
 function re(li){id.value=li.dataset.id;F.domain.value=li.dataset.dom;F.to.value=li.dataset.to;F.subject.value=li.dataset.sub;F.dispatchEvent(new Event('input'));scrollTo({top:0,behavior:'smooth'});t.focus()}
 [].forEach.call(document.querySelectorAll('.log li'),function(li){li.onclick=function(){re(li)};li.onkeydown=function(e){if(e.key=='Enter')re(li)}});
 F.domain.onchange=pv;pv();var e=[id,F.to,F.subject,t].filter(function(x){return!x.value})[0];if(e&&!${msg && !ok ? 'true' : 'false'})e.focus()})()</script></html>`,
