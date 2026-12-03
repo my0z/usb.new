@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 21:41 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 21:45 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -10,50 +10,67 @@ const MAX_MB = 24; // Cloudflare 한도는 본문 포함 합계 25MiB
 function view(v, msg, status = 200, log = []) {
   const val = (n) => escapeHtml(v[n] ?? '');
   const ok = /^보냈/.test(msg);
+  const dom = v.domain || DOMAINS[0];
   const item = (r) => `<li class="${r.ok ? '' : 'bad'}"><i></i><div><b>${escapeHtml(r.subject)}</b><small>${escapeHtml(r.from_addr)} → ${escapeHtml(r.to_addr)}${r.files ? ` · 첨부 ${r.files}` : ''}${r.ok ? '' : ` · ${escapeHtml(r.err)}`}</small></div><time>${new Date(r.t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</time></li>`;
   return htmlResponse(
     `<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>메일 보내기</title>
 <style>
-:root{color-scheme:light dark;--bg:#eef0f4;--card:#fff;--line:#e3e6ec;--ink:#14171f;--sub:#6b7280;--acc:#4f46e5;--acc2:#7c3aed;--ok:#059669;--bad:#dc2626;--soft:#f6f7fa}
-@media(prefers-color-scheme:dark){:root{--bg:#0b0d12;--card:#151821;--line:#262b38;--ink:#eef0f5;--sub:#8e96a6;--acc:#818cf8;--acc2:#a78bfa;--ok:#34d399;--bad:#f87171;--soft:#1b1f2a}}
+:root{color-scheme:light dark;--bg:#eceef5;--card:#fff;--line:#e4e7ee;--ink:#14171f;--sub:#6b7280;--acc:#4f46e5;--acc2:#7c3aed;--ok:#059669;--bad:#dc2626;--soft:#f5f6fa}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0c11;--card:#141720;--line:#252a37;--ink:#eef0f5;--sub:#8e96a6;--acc:#818cf8;--acc2:#a78bfa;--ok:#34d399;--bad:#f87171;--soft:#1a1e29}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;padding:28px 16px 48px;background:radial-gradient(900px 400px at 50% -120px,color-mix(in srgb,var(--acc) 18%,transparent),transparent),var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:640px;margin:0 auto}
-header{display:flex;align-items:center;justify-content:space-between;margin:0 4px 14px}
-header a{color:var(--sub);text-decoration:none;font-size:14px}header a:hover{color:var(--ink)}
-h1{margin:0;font-size:20px;letter-spacing:-.3px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px -12px rgba(20,23,31,.18);overflow:hidden}
-.toast{margin:0 0 14px;padding:12px 14px;border-radius:12px;font-weight:600;border:1px solid var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--card))}
+body{margin:0;min-height:100vh;padding:24px 16px 56px;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:660px;margin:0 auto}
+.hero{position:relative;overflow:hidden;margin-bottom:16px;padding:22px 22px 20px;border-radius:20px;color:#fff;background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#db2777);box-shadow:0 18px 40px -18px #7c3aed}
+.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.12)}
+.hero a{position:absolute;right:18px;top:16px;z-index:1;color:rgba(255,255,255,.8);text-decoration:none;font-size:13px}.hero a:hover{color:#fff}
+.hero h1{margin:0 0 14px;font-size:22px;letter-spacing:-.4px}
+.pv{display:inline-flex;align-items:center;gap:10px;max-width:100%;padding:8px 14px 8px 8px;border-radius:999px;background:rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+.pv i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:var(--acc);font:700 14px system-ui;font-style:normal}
+.pv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.toast{display:flex;gap:10px;margin:0 0 16px;padding:13px 16px;border-radius:14px;font-weight:600;border:1px solid var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--card));animation:in .35s ease}
 .toast.ok{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card))}
-.f{display:flex;align-items:center;gap:12px;padding:0 18px;border-bottom:1px solid var(--line)}
-.f>span{flex:none;width:58px;font-size:13px;color:var(--sub)}
-.f input,.f select{flex:1;min-width:0;padding:15px 0;font:inherit;color:var(--ink);background:none;border:0;outline:0}
-.f:focus-within{background:var(--soft)}
-.f .at{flex:none;color:var(--sub)}
-.f select{flex:none;max-width:170px;padding:7px 10px;margin-left:2px;border:1px solid var(--line);border-radius:999px;background:var(--soft);cursor:pointer}
-textarea{display:block;width:100%;min-height:220px;padding:16px 18px;font:inherit;color:var(--ink);background:none;border:0;outline:0;resize:vertical}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 34px -18px rgba(20,23,31,.28);overflow:hidden}
+.f{display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--line);transition:background .15s}
+.f>span{flex:none;width:60px;font-size:13px;color:var(--sub)}
+.f input{flex:1;min-width:0;padding:15px 0;font:inherit;color:var(--ink);background:none;border:0;outline:0}
+.f:focus-within{background:var(--soft);box-shadow:inset 3px 0 var(--acc)}
+.f.dm{align-items:flex-start;padding-top:12px;padding-bottom:12px}.f.dm>span{padding-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.chips label{cursor:pointer}.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips b{display:block;padding:6px 13px;border-radius:999px;font-weight:500;font-size:13px;border:1px solid var(--line);background:var(--soft);color:var(--sub);transition:.15s}
+.chips label:hover b{border-color:var(--acc);color:var(--ink)}
+.chips input:checked+b{color:#fff;border-color:transparent;background:linear-gradient(135deg,#4f46e5,#7c3aed);box-shadow:0 4px 12px -4px #7c3aed}
+.chips input:focus-visible+b{outline:2px solid var(--acc);outline-offset:2px}
+.at{flex:none;color:var(--sub)}
+textarea{display:block;width:100%;min-height:240px;padding:18px 20px;font:inherit;line-height:1.7;color:var(--ink);background:none;border:0;outline:0;resize:vertical}
 textarea:focus{background:var(--soft)}
-.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line);background:var(--soft)}
-.drop{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1.5px dashed var(--line);border-radius:999px;color:var(--sub);font-size:13px;cursor:pointer}
-.drop:hover,.drop.on{border-color:var(--acc);color:var(--acc)}.drop input{display:none}
+#files{display:flex;flex-wrap:wrap;gap:6px}#files:not(:empty){padding:12px 20px 0}
+#files span{padding:5px 11px;border-radius:999px;font-size:12px;background:var(--soft);border:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 20px;border-top:1px solid var(--line);background:var(--soft)}
+.drop{display:flex;align-items:center;gap:8px;padding:9px 15px;border:1.5px dashed var(--line);border-radius:999px;color:var(--sub);font-size:13px;cursor:pointer;transition:.15s}
+.drop:hover,.drop.on{border-color:var(--acc);color:var(--acc);background:var(--card)}.drop input{display:none}
 .chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);cursor:pointer}.chk input{accent-color:var(--acc)}
-#files{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px}
-#files span{padding:4px 10px;border-radius:999px;font-size:12px;background:var(--soft);border:1px solid var(--line)}
-#files:not(:empty){padding:12px 18px 0}
-button{margin-left:auto;padding:11px 26px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;border-radius:999px;cursor:pointer;box-shadow:0 6px 16px -6px var(--acc);transition:transform .1s}
-button:hover{transform:translateY(-1px)}button:active{transform:none}button:disabled{opacity:.6}
-h2{margin:30px 4px 10px;font-size:14px;color:var(--sub);font-weight:600}
+.cnt{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+button{display:flex;align-items:center;gap:8px;margin-left:auto;padding:12px 28px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,#4f46e5,#7c3aed);border:0;border-radius:999px;cursor:pointer;box-shadow:0 8px 20px -8px #7c3aed;transition:transform .12s,box-shadow .12s}
+button:hover{transform:translateY(-2px);box-shadow:0 12px 24px -8px var(--acc)}button:active{transform:none}
+button:disabled{opacity:.7;cursor:wait}button:disabled:before{content:"";width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hint{margin:8px 6px 0;font-size:12px;color:var(--sub);text-align:right}
+h2{margin:32px 6px 10px;font-size:14px;color:var(--sub);font-weight:600}
 .log{list-style:none;margin:0;padding:0}
-.log li{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.log li:last-child{border:0}
-.log i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok)}.log .bad i{background:var(--bad)}
+.log li{display:flex;align-items:center;gap:12px;padding:13px 18px;border-bottom:1px solid var(--line)}.log li:last-child{border:0}
+.log i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 20%,transparent)}
+.log .bad i{background:var(--bad);box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 20%,transparent)}
 .log div{flex:1;min-width:0}.log b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .log small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}.log time{flex:none;font-size:12px;color:var(--sub)}
-@media(max-width:480px){.f>span{width:46px}.f select{max-width:120px}}
+@media(max-width:480px){.f>span{width:48px}.f{padding:0 14px}textarea{padding:16px 14px}.bar{padding:12px 14px}}
 </style>
-<main><header><h1>✉️ 메일 보내기</h1><a href="/0">‹ 관리자</a></header>
-${msg ? `<p class="toast${ok ? ' ok' : ''}">${escapeHtml(msg)}</p>` : ''}
+<main><div class="hero"><a href="/0">‹ 관리자</a><h1>✉️ 메일 보내기</h1><div class="pv"><i id="av">?</i><span id="pv">아이디@${escapeHtml(dom)}</span></div></div>
+${msg ? `<p class="toast${ok ? ' ok' : ''}">${ok ? '✅' : '⚠️'} ${escapeHtml(msg)}</p>` : ''}
 <form class="card" method="post" action="/0/mail" enctype="multipart/form-data">
-<label class="f"><span>보내는</span><input name="id" value="${val('id')}" placeholder="아이디" required autocapitalize="off" maxlength="64"><b class="at">@</b><select name="domain">${DOMAINS.map((d) => `<option${v.domain === d ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
+<label class="f"><span>아이디</span><input name="id" value="${val('id')}" placeholder="한글도 됩니다" required autocapitalize="off" maxlength="64"><b class="at">@</b></label>
+<div class="f dm"><span>도메인</span><div class="chips">${DOMAINS.map((d) => `<label><input type="radio" name="domain" value="${d}"${d === dom ? ' checked' : ''}><b>${d}</b></label>`).join('')}</div></div>
 <label class="f"><span>이름</span><input name="name" value="${val('name')}" placeholder="보내는 이름 (선택)" maxlength="60"></label>
 <label class="f"><span>받는 사람</span><input name="to" type="email" value="${val('to')}" placeholder="name@example.com" required></label>
 <label class="f"><span>답장</span><input name="reply" type="email" value="${val('reply')}" placeholder="답장 받을 주소 (선택)"></label>
@@ -61,14 +78,18 @@ ${msg ? `<p class="toast${ok ? ' ok' : ''}">${escapeHtml(msg)}</p>` : ''}
 <textarea name="text" placeholder="내용을 쓰세요" required>${val('text')}</textarea>
 <div id="files"></div>
 <div class="bar"><label class="drop" id="drop">📎 파일 첨부 (${MAX_FILES}개 · ${MAX_MB}MB)<input type="file" name="files" multiple></label>
-<label class="chk"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> HTML</label><button>보내기</button></div>
-</form>
+<label class="chk"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> HTML</label><span class="cnt" id="cnt"></span><button>보내기</button></div>
+</form><p class="hint">Ctrl + Enter 로 바로 보내기 · 쓰던 내용은 자동 저장됩니다</p>
 ${log.length ? `<h2>최근 보낸 메일</h2><ul class="log card">${log.map(item).join('')}</ul>` : ''}</main>
-<script>var f=document.querySelector('[type=file]'),l=document.getElementById('files'),d=document.getElementById('drop');
-f.onchange=function(){l.innerHTML='';[].forEach.call(f.files,function(x){var s=document.createElement('span');s.textContent=x.name+' · '+(x.size/1048576<.1?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB');l.appendChild(s)})};
+<script>(function(){var q=function(s){return document.querySelector(s)},F=q('form'),id=F.id,t=F.text,fi=q('[type=file]'),l=q('#files'),d=q('#drop'),K='mail-draft',S=['id','name','to','reply','subject','text'];
+function pv(){var x=F.domain.value||F.domain[0].value;q('#pv').textContent=(id.value||'아이디')+'@'+x;q('#av').textContent=(id.value||'?').charAt(0).toUpperCase();q('#cnt').textContent=t.value?t.value.length+'자':''}
+${ok ? "try{localStorage.removeItem(K)}catch(e){}" : `try{var o=JSON.parse(localStorage.getItem(K)||'{}');S.forEach(function(n){if(o[n]&&!F[n].value)F[n].value=o[n]});if(o.domain&&${v.domain ? 'false' : 'true'})[].forEach.call(F.domain,function(r){r.checked=r.value==o.domain})}catch(e){}`}
+F.addEventListener('input',function(){pv();try{var o={domain:F.domain.value};S.forEach(function(n){o[n]=F[n].value});localStorage.setItem(K,JSON.stringify(o))}catch(e){}});
+fi.onchange=function(){l.innerHTML='';[].forEach.call(fi.files,function(x){var s=document.createElement('span');s.textContent=x.name+' · '+(x.size<1e5?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB');l.appendChild(s)})};
 d.ondragover=function(e){e.preventDefault();d.classList.add('on')};d.ondragleave=function(){d.classList.remove('on')};
-d.ondrop=function(e){e.preventDefault();d.classList.remove('on');f.files=e.dataTransfer.files;f.onchange()};
-document.querySelector('form').onsubmit=function(){this.querySelector('button').disabled=true}</script></html>`,
+d.ondrop=function(e){e.preventDefault();d.classList.remove('on');fi.files=e.dataTransfer.files;fi.onchange()};
+F.onsubmit=function(){q('button').disabled=true};
+document.onkeydown=function(e){if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();F.requestSubmit()}};pv()})()</script></html>`,
     { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
   );
 }
