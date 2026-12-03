@@ -552,7 +552,11 @@ export default {
     if (url.pathname === '/0/mail') {
       if (!env?.ADMIN_KEY) return page('<meta name="viewport" content="width=device-width"><p>ADMIN_KEY 시크릿이 없어 메일 보내기가 잠겨 있습니다</p>', { status: 503, cache: 'no-store', noindex: true });
       if (!isAdmin(request, url, env)) return notFound(url);
-      return mailRoute(request, url, env);
+      const r = await mailRoute(request, url, env);
+      const res = new Response(r.body, r);
+      // 주소에 ?key= 로 들어온 경우에도 쿠키를 심어야 폼 전송(POST)이 통과한다
+      if (url.searchParams.get('key') === env.ADMIN_KEY) res.headers.append('set-cookie', `adm=${env.ADMIN_KEY}; Path=/0; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
+      return res;
     }
 
     // 관리자: 글 생성 요청 지우기 (대기 · 완료 · 실패 상관없이)
