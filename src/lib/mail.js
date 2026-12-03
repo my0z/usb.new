@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 21:45 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 21:50 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -85,9 +85,12 @@ ${log.length ? `<h2>최근 보낸 메일</h2><ul class="log card">${log.map(item
 function pv(){var x=F.domain.value||F.domain[0].value;q('#pv').textContent=(id.value||'아이디')+'@'+x;q('#av').textContent=(id.value||'?').charAt(0).toUpperCase();q('#cnt').textContent=t.value?t.value.length+'자':''}
 ${ok ? "try{localStorage.removeItem(K)}catch(e){}" : `try{var o=JSON.parse(localStorage.getItem(K)||'{}');S.forEach(function(n){if(o[n]&&!F[n].value)F[n].value=o[n]});if(o.domain&&${v.domain ? 'false' : 'true'})[].forEach.call(F.domain,function(r){r.checked=r.value==o.domain})}catch(e){}`}
 F.addEventListener('input',function(){pv();try{var o={domain:F.domain.value};S.forEach(function(n){o[n]=F[n].value});localStorage.setItem(K,JSON.stringify(o))}catch(e){}});
-fi.onchange=function(){l.innerHTML='';[].forEach.call(fi.files,function(x){var s=document.createElement('span');s.textContent=x.name+' · '+(x.size<1e5?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB');l.appendChild(s)})};
+var dt=new DataTransfer();
+function show(){l.innerHTML='';[].forEach.call(dt.files,function(x,i){var c=document.createElement('span');c.textContent=x.name+' · '+(x.size<1e5?Math.ceil(x.size/1024)+'KB':(x.size/1048576).toFixed(1)+'MB')+' ✕';c.style.cursor='pointer';c.title='빼기';c.onclick=function(){var n=new DataTransfer();[].forEach.call(dt.files,function(y,j){if(j!=i)n.items.add(y)});dt=n;fi.files=dt.files;show()};l.appendChild(c)})}
+function add(fs){[].forEach.call(fs,function(x){var dup=[].some.call(dt.files,function(y){return y.name==x.name&&y.size==x.size});if(!dup&&dt.files.length<${MAX_FILES})dt.items.add(x)});fi.files=dt.files;show()}
+fi.onchange=function(){add(fi.files)};
 d.ondragover=function(e){e.preventDefault();d.classList.add('on')};d.ondragleave=function(){d.classList.remove('on')};
-d.ondrop=function(e){e.preventDefault();d.classList.remove('on');fi.files=e.dataTransfer.files;fi.onchange()};
+d.ondrop=function(e){e.preventDefault();d.classList.remove('on');add(e.dataTransfer.files)};
 F.onsubmit=function(){q('button').disabled=true};
 document.onkeydown=function(e){if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();F.requestSubmit()}};pv()})()</script></html>`,
     { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
