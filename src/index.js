@@ -110,6 +110,9 @@ function isAdmin(request, url, env) {
   return !key || url.searchParams.get('key') === key || (request.headers.get('cookie') ?? '').includes(`adm=${key}`);
 }
 
+// 메일 구독 띠 한 줄 (scsi.kr 사본은 usb.kr 의 /sub.js 를 절대 주소로 불러온다)
+const withSub = (html) => (html.includes('/sub.js') ? html : html.replace('</body>', () => '<script src="https://usb.kr/sub.js" defer></script></body>'));
+
 // scsi.kr 정적 사본: public/scsi/ 의 파일을 그대로 낸다 (도메인을 이 워커에 연결하기 전에는 usb.kr/scsi/ 로 미리 본다)
 async function serveScsi(env, url, request, ctx) {
   const staging = url.hostname === 'ex.scsi.kr'; // 시험 주소만 검색에서 숨기고 본 도메인은 숨기지 않는다
@@ -127,10 +130,11 @@ async function serveScsi(env, url, request, ctx) {
       if (cand === '/index.html' || cand === '/') { // 메인 맨 아래에 게시판 최근 글을 끼워 넣는다
         const posts = await recentPosts(env, 5);
         const box = `<div style="max-width:1100px;margin:24px auto;padding:16px 20px;background:#fff;border:1px solid #e3e5e8;border-radius:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.1rem">게시판</b><a href="/board" style="color:#555">더보기 ›</a></div>${posts.length ? posts.map((x) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #eee"><a href="/board/${x.id}" style="color:#222;text-decoration:none">${escapeHtml(x.title)}</a><span style="color:#999;font-size:.85rem">${new Date(Number(x.t) + 9 * 3600e3).toISOString().slice(0, 10)}</span></div>`).join('') : '<p style="color:#999;margin:10px 0 0">아직 글이 없습니다.</p>'}</div>`;
-        const text = (await r.text()).replace('<div id="ft"', box + '<div id="ft"');
+        const text = withSub((await r.text()).replace('<div id="ft"', box + '<div id="ft"'));
         h.delete('content-length');
         return new Response(text, { status: 200, headers: h });
       }
+      if ((h.get('content-type') ?? '').includes('text/html')) { h.delete('content-length'); h.delete('etag'); return new Response(withSub(await r.text()), { status: 200, headers: h }); }
       return new Response(r.body, { status: 200, headers: h });
     }
   }
