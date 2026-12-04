@@ -14,7 +14,7 @@ d.body.insertBefore(b,d.body.firstChild);var f=b.querySelector('form');
 function hide(){try{localStorage.setItem('sub-hide','1')}catch(e){}b.remove()}
 b.querySelector('.x').onclick=hide;
 f.onsubmit=function(ev){ev.preventDefault();var t=f.querySelector('button');t.disabled=true;
-fetch(A,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:f.e.value,page:location.pathname})}).then(function(r){return r.json()}).then(function(j){f.innerHTML='<b>'+(j.ok?'✓ 구독되었습니다. 고맙습니다':'다시 시도해 주세요')+'</b>';if(j.ok)setTimeout(hide,2500);else t.disabled=false}).catch(function(){t.disabled=false})}})();`;
+fetch(A,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:f.e.value,ok:f.ok.checked,page:location.pathname})}).then(function(r){return r.json()}).then(function(j){f.innerHTML='<b>'+(j.ok?'✓ 구독되었습니다. 고맙습니다':'다시 시도해 주세요')+'</b>';if(j.ok)setTimeout(hide,2500);else t.disabled=false}).catch(function(){t.disabled=false})}})();`;
 
 const ensure = (db) => db.prepare('CREATE TABLE IF NOT EXISTS subs(email TEXT, site TEXT, page TEXT, t INTEGER, PRIMARY KEY(email, site))').run();
 
@@ -27,7 +27,8 @@ export async function subRoute(request, url, env) {
   if (request.method !== 'POST' || !cors['access-control-allow-origin']) return new Response('Forbidden', { status: 403 });
   const j = await request.json().catch(() => ({}));
   const email = String(j.e ?? '').trim().toLowerCase();
-  if (!EMAIL.test(email)) return Response.json({ ok: false }, { status: 400, headers: cors });
+  // shortcut: Origin 은 위조할 수 있어 남의 주소도 들어올 수 있다. 실제 발송 전에 확인 메일(더블 옵트인)을 꼭 붙인다
+  if (!EMAIL.test(email) || j.ok !== true) return Response.json({ ok: false }, { status: 400, headers: cors });
   await ensure(env.DB);
   // 같은 사이트에 같은 주소는 한 번만 남는다. 동의 시각은 t 다
   await env.DB.prepare('INSERT OR IGNORE INTO subs(email,site,page,t) VALUES(?,?,?,?)').bind(email, site, String(j.page ?? '').slice(0, 200), Date.now()).run();
