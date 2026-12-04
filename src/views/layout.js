@@ -175,7 +175,7 @@ export function layout({ title, description, canonical, active, body, heroSlot =
   </head>
   <body>
     <a class="skip" href="#main">본문으로 건너뛰기</a>
-    <div id="promo" role="complementary" aria-label="제휴 사이트 소개"></div><script>${PROMO}</script>
+    <div id="promo" role="complementary" aria-label="제휴 사이트 소개"></div><script>${PROMO}</script><script src="/sub.js" defer></script>
     ${progress ? html`<div class="progress" aria-hidden="true"></div>` : ''}
     <div class="grain" aria-hidden="true"></div>
     <header class="masthead">
