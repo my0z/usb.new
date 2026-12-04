@@ -14,11 +14,39 @@ d.body.insertBefore(b,d.body.firstChild);var f=b.querySelector('form');
 function hide(){try{localStorage.setItem('sub-hide','1')}catch(e){}b.remove()}
 b.querySelector('.x').onclick=hide;
 f.onsubmit=function(ev){ev.preventDefault();var t=f.querySelector('button');t.disabled=true;
-fetch(A,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:f.e.value,ok:f.ok.checked,page:location.pathname})}).then(function(r){return r.json()}).then(function(j){f.innerHTML='<b>'+(j.ok?'✓ 구독되었습니다. 고맙습니다':'다시 시도해 주세요')+'</b>';if(j.ok)setTimeout(hide,2500);else t.disabled=false}).catch(function(){t.disabled=false})}})();`;
+fetch(A,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:f.e.value,ok:f.ok.checked,page:location.pathname})}).then(function(r){return r.json()}).then(function(j){f.innerHTML='<b>'+(j.ok?'✓ 확인 메일을 보냈습니다. 메일의 확인 링크를 눌러야 구독이 확정됩니다':'다시 시도해 주세요')+'</b>';if(j.ok)setTimeout(hide,6000);else t.disabled=false}).catch(function(){t.disabled=false})}})();`;
 
-const ensure = (db) => db.prepare('CREATE TABLE IF NOT EXISTS subs(email TEXT, site TEXT, page TEXT, t INTEGER, PRIMARY KEY(email, site))').run();
+let ready = false;
+const ensure = async (db) => {
+  if (ready) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS subs(email TEXT, site TEXT, page TEXT, t INTEGER, tok TEXT, ok INTEGER DEFAULT 0, unsub INTEGER DEFAULT 0, PRIMARY KEY(email, site))').run();
+  for (const c of ['tok TEXT', 'ok INTEGER DEFAULT 0', 'unsub INTEGER DEFAULT 0']) await db.prepare('ALTER TABLE subs ADD COLUMN ' + c).run().catch(() => {}); // 이미 있으면 넘어간다
+  ready = true;
+};
+// 확인 메일을 보낼 수 있는 도메인 (Cloudflare Email Service 에 올린 것). 그 밖의 사이트는 usb.kr 로 보낸다
+const FROMS = ['usb.kr', 'bodcar.com', 'vuty.kr', 'seareal.kr', 'zakgong.com', 'scsi.kr', 'pemily.kr'];
+const page = (t, body) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title><body style="font:16px/1.7 system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px;text-align:center"><h1 style="font-size:22px">${t}</h1><p>${body}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+async function sendConfirm(env, email, site, tok) {
+  const dom = FROMS.find((d) => site === d || site.endsWith('.' + d)) ?? 'usb.kr';
+  const link = `https://usb.kr/sub/confirm?t=${tok}`, off = `https://usb.kr/sub/unsub?t=${tok}`;
+  await env.EMAIL.send({
+    from: { email: `no-reply@${dom}`, name: site },
+    to: email,
+    subject: `[${site}] 구독 확인을 부탁드립니다`,
+    text: `${site} 에서 가격 소식 메일 구독 신청을 받았습니다.\n\n본인이 신청했다면 아래 링크를 눌러 확인해 주세요. 확인하기 전에는 광고성 메일을 보내지 않습니다.\n${link}\n\n신청한 적이 없다면 이 메일을 무시하세요. 아무 일도 일어나지 않습니다.\n수신을 원하지 않으면 ${off} 에서 바로 거부할 수 있습니다.`,
+  });
+}
 
 export async function subRoute(request, url, env) {
+  if (url.pathname === '/sub/confirm' || url.pathname === '/sub/unsub') {
+    const tok = (url.searchParams.get('t') ?? '').slice(0, 64);
+    if (!/^[0-9a-f-]{36}$/.test(tok)) return page('잘못된 링크입니다', '메일의 링크를 다시 눌러 주세요.');
+    await ensure(env.DB);
+    const on = url.pathname === '/sub/confirm';
+    const r = await (on ? env.DB.prepare('UPDATE subs SET ok=1, unsub=0 WHERE tok=? AND unsub=0') : env.DB.prepare('UPDATE subs SET unsub=1, ok=0 WHERE tok=?')).bind(tok).run();
+    if (!r.meta?.changes) return page('처리할 구독이 없습니다', on ? '이미 수신을 거부했거나 없는 신청입니다.' : '이미 처리되었거나 없는 신청입니다.');
+    return page(on ? '구독이 확정되었습니다' : '수신을 거부했습니다', on ? '고맙습니다. 가격 소식을 주 1회 이하로 보내 드립니다. 언제든 메일 안의 링크로 거부할 수 있습니다.' : '앞으로 광고성 메일을 보내지 않습니다.');
+  }
   if (url.pathname === '/sub.js') return new Response(JS, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
   let site = '';
   try { site = new URL(request.headers.get('origin') ?? '').hostname.replace(/^www\./, ''); } catch {}
@@ -31,7 +59,16 @@ export async function subRoute(request, url, env) {
   if (!EMAIL.test(email) || j.ok !== true) return Response.json({ ok: false }, { status: 400, headers: cors });
   await ensure(env.DB);
   // 같은 사이트에 같은 주소는 한 번만 남는다. 동의 시각은 t 다
-  await env.DB.prepare('INSERT OR IGNORE INTO subs(email,site,page,t) VALUES(?,?,?,?)').bind(email, site, String(j.page ?? '').slice(0, 200), Date.now()).run();
+  const tok = crypto.randomUUID();
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO subs(email,site,page,t,tok,ok,unsub) VALUES(?,?,?,?,?,0,0)').bind(email, site, String(j.page ?? '').slice(0, 200), Date.now(), tok).run();
+  // 새로 들어온 주소에만 확인 메일을 보낸다 (더블 옵트인: 받은 사람이 링크를 눌러야 ok=1)
+  if (ins.meta?.changes) {
+    if (!env.EMAIL) return Response.json({ ok: false }, { status: 503, headers: cors });
+    try { await sendConfirm(env, email, site, tok); } catch (e) {
+      await env.DB.prepare('DELETE FROM subs WHERE email=? AND site=? AND tok=?').bind(email, site, tok).run().catch(() => {});
+      return Response.json({ ok: false }, { status: 502, headers: cors });
+    }
+  }
   return Response.json({ ok: true }, { headers: cors });
 }
 
@@ -39,8 +76,8 @@ export async function subRoute(request, url, env) {
 export async function subsAdmin(env) {
   await ensure(env.DB);
   const [by, last] = await Promise.all([
-    env.DB.prepare('SELECT site, COUNT(*) n FROM subs GROUP BY site ORDER BY n DESC').all(),
-    env.DB.prepare('SELECT email, site, page, t FROM subs ORDER BY t DESC LIMIT 50').all(),
+    env.DB.prepare('SELECT site, SUM(ok=1 AND unsub=0) confirmed, SUM(ok=0 AND unsub=0) pending, SUM(unsub=1) unsub FROM subs GROUP BY site ORDER BY confirmed DESC').all(),
+    env.DB.prepare('SELECT email, site, page, t, ok, unsub FROM subs ORDER BY t DESC LIMIT 50').all(),
   ]);
   return Response.json({ bySite: by.results ?? [], recent: last.results ?? [] }, { headers: { 'cache-control': 'no-store' } });
 }

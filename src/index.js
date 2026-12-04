@@ -537,7 +537,7 @@ export default {
     if (url.hostname === 'mail.usb.kr') return redirect(`https://usb.kr/0/mail${url.search || '?m=1'}`, 302);
 
     // 작성 일시: 2026-12-04 18:35 — 메일 구독 띠(/sub.js)와 구독 접수(/sub). 사이트 8곳이 같이 쓴다
-    if (url.pathname === '/sub.js' || url.pathname === '/sub') return subRoute(request, url, env);
+    if (url.pathname === '/sub.js' || url.pathname === '/sub' || url.pathname === '/sub/confirm' || url.pathname === '/sub/unsub') return subRoute(request, url, env);
     if (url.pathname === '/0/subs') return isAdmin(request, url, env) ? subsAdmin(env) : notFound(url);
 
     // 방문 비콘. 자바스크립트를 실행한 브라우저만 보내므로 크롤러와 AI 봇은 제외된다.
