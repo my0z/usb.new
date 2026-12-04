@@ -1,9 +1,14 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-03 22:46 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-04 11:55 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
 // 보낼 수 있는 도메인. Cloudflare Email Service 에 올린 것만 실제로 나간다. 도메인을 더하면 여기에 적는다
 const DOMAINS = ['usb.kr', 'bodcar.com', 'vuty.kr', 'seareal.kr', 'zakgong.com', 'scsi.kr', 'pemily.kr'];
+const TIPS = `<details class="tips"><summary>받았는지 확인하는 방법</summary><ol>
+<li><b>반송 메일 보기:</b> 보낸 주소가 없거나 막히면 몇 초 안에 반송 안내가 <b>보낸 주소</b>로 돌아옵니다. 받기 전달을 켜 두었으니 네이버 받은편지함에 "메일 발송이 실패하였습니다"가 오는지 보세요. 안 오면 대부분 전달된 것입니다.</li>
+<li><b>Cloudflare 기록:</b> 대시보드 이메일 전송, 로그에서 아래 메시지 번호로 찾으면 delivered 또는 bounced 상태가 나옵니다.</li>
+<li><b>받는 사람에게 스팸함 확인 부탁:</b> 처음 보내는 도메인은 스팸함으로 가는 일이 많습니다. 한 번 "스팸 아님"으로 옮기면 이후엔 잘 갑니다.</li>
+<li><b>내게 먼저 시험 발송:</b> 중요한 메일은 먼저 자기 네이버로 보내 제목과 첨부가 정상인지 봅니다.</li></ol></details>`;
 const MAX_FILES = 10;
 const MAX_MB = 24; // Cloudflare 한도는 본문 포함 합계 25MiB
 
@@ -11,7 +16,7 @@ function view(v, msg, status = 200, log = []) {
   const val = (n) => escapeHtml(v[n] ?? '');
   const ok = /^보냈/.test(msg);
   const dom = v.domain || DOMAINS[0];
-  const item = (r) => { const [lp, dm] = String(r.from_addr).split('@'); return `<li class="${r.ok ? '' : 'bad'}" tabindex="0" title="눌러서 이 내용으로 다시 쓰기" data-id="${escapeHtml(lp)}" data-dom="${escapeHtml(dm ?? '')}" data-to="${escapeHtml(r.to_addr)}" data-sub="${escapeHtml(r.subject)}"><div><b>${escapeHtml(r.subject)}</b><small>${escapeHtml(r.to_addr)}${r.files ? ` · 첨부 ${r.files}` : ''}${r.ok ? '' : ` · 실패 ${escapeHtml(r.err)}`}</small></div><time>${new Date(r.t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</time></li>`; };
+  const item = (r) => { const [lp, dm] = String(r.from_addr).split('@'); return `<li class="${r.ok ? '' : 'bad'}" tabindex="0" title="눌러서 보낸 내용 보기" data-n="${r.id}" data-id="${escapeHtml(lp)}" data-dom="${escapeHtml(dm ?? '')}" data-to="${escapeHtml(r.to_addr)}" data-sub="${escapeHtml(r.subject)}"><div><b>${escapeHtml(r.subject)}</b><small>${escapeHtml(r.to_addr)}${r.files ? ` · 첨부 ${r.files}` : ''}${r.ok ? '' : ` · 실패 ${escapeHtml(r.err)}`}</small></div><time>${new Date(r.t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</time></li>`; };
   const rcpt = [...new Set(log.map((r) => r.to_addr))].map((x) => `<option value="${escapeHtml(x)}">`).join('');
   return htmlResponse(
     `<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>메일 보내기</title>
@@ -88,6 +93,7 @@ h3{margin:18px 4px 6px;font-size:12px}
 .toast{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:13px}
 .pop>div{padding:32px 44px}.pop i{width:64px;height:64px;font-size:34px}.pop b{font-size:26px}
 @media(max-width:480px){section{padding:12px 12px 10px}}
+.tips{margin-top:10px;font-size:13px}.tips summary{cursor:pointer;color:var(--sub);padding:8px 4px}.tips ol{margin:4px 0 0;padding:12px 14px 12px 30px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--sub)}.tips li{margin:0 0 8px}.tips b{color:var(--ink)}
 </style>
 <main><header><h1>메일 <span>보내기</span></h1><a href="/0">‹ 관리자</a></header>
 ${msg && !ok ? `<p class="toast">${escapeHtml(msg)}</p>` : ''}
@@ -112,7 +118,7 @@ ${ok ? `<div class="pop" id="pop" role="status"><div><i>✓</i><b>${escapeHtml(m
 <label class="chk"><input type="checkbox" name="html" value="1"${v.html ? ' checked' : ''}> 본문을 HTML 로 보내기 (태그를 서식으로 씁니다)</label></details>
 <div class="go"><span class="from">Ctrl + Enter 로도 보냅니다</span><button>보내기</button></div>
 </form>
-${log.length ? `<h3>최근 보낸 메일 · 누르면 그 내용으로 다시 쓰기</h3><ul class="log">${log.map(item).join('')}</ul>` : ''}</main>
+${log.length ? `<h3>보낸 메일함 · 누르면 내용 보기</h3><ul class="log">${log.map(item).join('')}</ul>${TIPS}` : ''}</main>
 <script>(function(){var q=function(s){return document.querySelector(s)},F=q('form'),id=F.id,t=F.text,fi=q('[type=file]'),l=q('#files'),d=q('#drop'),cnt=q('#cnt'),LIM=${MAX_MB}*1048576,KEEP=['id','name','reply'],DR=['to','subject','text'];
 function ld(k){try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return{}}}
 function sv(k,o){try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}}
@@ -133,22 +139,62 @@ d.ondrop=function(e){e.preventDefault();d.classList.remove('on');add(e.dataTrans
 F.onsubmit=function(e){if(tot()>LIM){e.preventDefault();alert('첨부 합계가 ${MAX_MB}MB 를 넘습니다. 파일을 빼 주세요.');return}var b=q('button');b.disabled=true;b.textContent='보내는 중'};
 var po=q('#pop');if(po){var cl=function(){po.classList.add('off')};po.onclick=cl;setTimeout(cl,2800)}
 document.onkeydown=function(e){if(e.key=='Escape'&&po)po.classList.add('off');if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();F.requestSubmit()}};
-function re(li){id.value=li.dataset.id;F.domain.value=li.dataset.dom;F.to.value=li.dataset.to;F.subject.value=li.dataset.sub;F.dispatchEvent(new Event('input'));scrollTo({top:0,behavior:'smooth'});t.focus()}
-[].forEach.call(document.querySelectorAll('.log li'),function(li){li.onclick=function(){re(li)};li.onkeydown=function(e){if(e.key=='Enter')re(li)}});
+[].forEach.call(document.querySelectorAll('.log li'),function(li){li.onclick=function(){location.href='?id='+li.dataset.n};li.onkeydown=function(e){if(e.key=='Enter')li.onclick()}});
 F.domain.onchange=pv;pv();var e=[id,F.to,F.subject,t].filter(function(x){return!x.value})[0];if(e&&!${msg && !ok ? 'true' : 'false'})e.focus()})()</script></html>`,
     { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
+  );
+}
+
+function detail(r) {
+  const when = new Date(r.t + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+  return htmlResponse(
+    `<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>보낸 메일</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f8;--card:#fff;--line:#e3e7f0;--ink:#171a24;--sub:#6a7286;--acc:#5b5bf0;--ok:#059669;--bad:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0f17;--card:#161a25;--line:#262c3b;--ink:#eef0f7;--sub:#97a0b5;--acc:#7c83ff;--ok:#34d399;--bad:#f87171}}
+*{box-sizing:border-box}body{margin:0;padding:14px 12px 40px;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif}
+main{max-width:560px;margin:0 auto}header{display:flex;justify-content:space-between;align-items:center;margin:0 2px 10px}h1{margin:0;font-size:20px}a{color:var(--sub);text-decoration:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 16px;margin-bottom:10px}
+dl{margin:0}dl div{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}dl div:last-child{border:0}dt{flex:none;width:64px;color:var(--sub);font-size:12px;padding-top:2px}dd{margin:0;min-width:0;word-break:break-all}
+.st{font-weight:700;color:var(--ok)}.st.bad{color:var(--bad)}pre{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit;padding:10px 0}
+.go{display:flex;gap:8px}.go a{flex:1;text-align:center;padding:11px;border-radius:10px;background:linear-gradient(135deg,#5b5bf0,#8b5cf6);color:#fff;font-weight:700}.go a+a{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tips{margin-top:10px;font-size:13px}.tips summary{cursor:pointer;color:var(--sub);padding:8px 4px}.tips ol{margin:4px 0 0;padding:12px 14px 12px 30px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--sub)}.tips li{margin:0 0 8px}.tips b{color:var(--ink)}
+</style>
+<main><header><h1>보낸 메일</h1><a href="/0/mail">‹ 메일 보내기</a></header>
+<div class="card"><dl>
+<div><dt>상태</dt><dd class="st${r.ok ? '' : ' bad'}">${r.ok ? '✓ 발송됨 (Cloudflare 가 받아 전달 중)' : '✕ 실패 ' + escapeHtml(r.err)}</dd></div>
+<div><dt>시간</dt><dd>${when}</dd></div>
+<div><dt>보낸 주소</dt><dd>${escapeHtml(r.from_addr)}</dd></div>
+<div><dt>받는 사람</dt><dd>${escapeHtml(r.to_addr)}</dd></div>
+<div><dt>제목</dt><dd>${escapeHtml(r.subject)}</dd></div>
+<div><dt>첨부</dt><dd>${r.files ? r.files + '개 (파일 자체는 보관하지 않습니다)' : '없음'}</dd></div>
+<div><dt>메시지 번호</dt><dd>${r.msgid ? escapeHtml(r.msgid) : '없음 (Cloudflare 기록에서 이 번호로 찾습니다)'}</dd></div>
+<div><dt>내용</dt><dd><pre>${r.body ? escapeHtml(r.body) : '(보관된 본문이 없습니다)'}</pre></dd></div></dl></div>
+<div class="go"><a href="/0/mail?re=${r.id}">이 내용으로 다시 쓰기</a><a href="/0/mail">닫기</a></div>
+${TIPS}</main></html>`,
+    { headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
   );
 }
 
 async function recent(env) {
   try {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS mails(id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, from_addr TEXT, to_addr TEXT, subject TEXT, files INTEGER, ok INTEGER, err TEXT)').run();
-    return (await env.DB.prepare('SELECT * FROM mails ORDER BY id DESC LIMIT 20').all()).results ?? [];
+    for (const c of ['body TEXT', 'msgid TEXT']) await env.DB.prepare(`ALTER TABLE mails ADD COLUMN ${c}`).run().catch(() => {}); // 이미 있으면 오류라 무시
+    return (await env.DB.prepare('SELECT id,t,from_addr,to_addr,subject,files,ok,err FROM mails ORDER BY id DESC LIMIT 20').all()).results ?? [];
   } catch { return []; }
 }
 
 export async function mailRoute(request, url, env) {
-  if (request.method !== 'POST') return view({}, url.searchParams.has('sent') ? '보냈습니다' : '', 200, await recent(env));
+  if (request.method !== 'POST') {
+    const n = Number(url.searchParams.get('id') || url.searchParams.get('re'));
+    if (n) {
+      await recent(env); // 표와 열이 없으면 만든다
+      const r = await env.DB.prepare('SELECT * FROM mails WHERE id=?').bind(n).first().catch(() => null);
+      if (r && url.searchParams.has('re')) { const [id, domain] = r.from_addr.split('@'); return view({ id, domain, to: r.to_addr, subject: r.subject, text: r.body ?? '' }, '', 200, await recent(env)); }
+      if (r) return detail(r);
+    }
+    return view({}, url.searchParams.has('sent') ? '보냈습니다' : '', 200, await recent(env));
+  }
   // 다른 사이트나 하위 도메인에서 쿠키를 타고 보내는 요청은 막는다
   if (request.headers.get('origin') !== url.origin) return new Response('Forbidden', { status: 403 });
   const form = await request.formData();
@@ -161,18 +207,19 @@ export async function mailRoute(request, url, env) {
   if (!/^[a-z0-9._+-]{1,64}$/i.test(v.id ?? '') || !DOMAINS.includes(v.domain)) return fail('아이디는 영문과 숫자와 . _ + - 만 됩니다 (한글은 보내는 이름에 쓰세요). 도메인은 목록에서 고릅니다', 400);
   const from = `${v.id}@${v.domain}`;
   const name = (v.name ?? '').replace(/["<>\\\r\n]/g, '');
-  let err = '';
+  let err = '', msgid = '';
   try {
-    await env.EMAIL.send({
+    const out = await env.EMAIL.send({
       from: name ? { email: from, name } : from, to: v.to, subject: v.subject, [v.html ? 'html' : 'text']: v.text,
       ...(v.reply && { replyTo: v.reply }),
       attachments: await Promise.all(files.map(async (f) => ({ filename: f.name, type: f.type || 'application/octet-stream', disposition: 'attachment', content: await f.arrayBuffer() }))),
     });
+    msgid = out?.messageId ?? '';
   } catch (e) {
     err = `${e.code ?? ''} ${e.message}`.slice(0, 200);
   }
   await recent(env); // 표가 없으면 만든다
-  await env.DB.prepare('INSERT INTO mails(t,from_addr,to_addr,subject,files,ok,err) VALUES(?,?,?,?,?,?,?)').bind(Date.now(), from, v.to, v.subject, files.length, err ? 0 : 1, err).run().catch(() => {});
+  await env.DB.prepare('INSERT INTO mails(t,from_addr,to_addr,subject,files,ok,err,body,msgid) VALUES(?,?,?,?,?,?,?,?,?)').bind(Date.now(), from, v.to, v.subject, files.length, err ? 0 : 1, err, (v.text ?? '').slice(0, 100000), msgid).run().catch(() => {});
   if (err) return fail(`발송 실패 ${err}`, 502);
   return new Response(null, { status: 303, headers: { location: '/0/mail?sent=1' } });
 }
