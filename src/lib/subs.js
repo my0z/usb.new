@@ -13,8 +13,9 @@ b.innerHTML='<style>#subbar{position:relative;z-index:50;background:#4f46e5;colo
 d.body.insertBefore(b,d.body.firstChild);var f=b.querySelector('form');
 function hide(){try{localStorage.setItem('sub-hide','1')}catch(e){}b.remove()}
 b.querySelector('.x').onclick=hide;
+function msg(m){var n=f.querySelector('.m');if(!n){n=d.createElement('b');n.className='m';f.appendChild(n)}n.textContent=m;clearTimeout(msg.t);msg.t=setTimeout(function(){n.remove()},3000)}
 f.onsubmit=function(ev){ev.preventDefault();var t=f.querySelector('button');t.disabled=true;
-fetch(A,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:f.e.value,ok:f.ok.checked,page:location.pathname})}).then(function(r){return r.json()}).then(function(j){f.innerHTML='<b>'+(j.ok?'✓ 확인 메일을 보냈습니다. 메일의 확인 링크를 눌러야 구독이 확정됩니다':'다시 시도해 주세요')+'</b>';if(j.ok)setTimeout(hide,6000);else t.disabled=false}).catch(function(){t.disabled=false})}})();`;
+fetch(A,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:f.e.value,ok:f.ok.checked,page:location.pathname})}).then(function(r){return r.json()}).then(function(j){if(j.ok){f.innerHTML='<b>✓ 확인 메일을 보냈습니다. 메일의 확인 링크를 눌러야 구독이 확정됩니다</b>';setTimeout(hide,6000)}else{t.disabled=false;msg('다시 시도해 주세요')}}).catch(function(){t.disabled=false;msg('다시 시도해 주세요')})}})();`;
 
 let ready = false;
 const ensure = async (db) => {
