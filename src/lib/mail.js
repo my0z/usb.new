@@ -1,4 +1,4 @@
-// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-04 11:55 ----------
+// ---------- 메일 발송 /0/mail (Cloudflare Email Service) — 작업: 2026-12-04 12:02 ----------
 // 작성 일시: 2026-12-03 18:57 — Cloudflare 에 올린 도메인이면 어느 주소로든 보낸다. send_email 바인딩 EMAIL 과 시크릿 ADMIN_KEY 가 있어야 한다.
 import { escapeHtml, htmlResponse } from './html.js';
 
@@ -9,6 +9,7 @@ const TIPS = `<details class="tips"><summary>받았는지 확인하는 방법</s
 <li><b>Cloudflare 기록:</b> 대시보드 이메일 전송, 로그에서 아래 메시지 번호로 찾으면 delivered 또는 bounced 상태가 나옵니다.</li>
 <li><b>받는 사람에게 스팸함 확인 부탁:</b> 처음 보내는 도메인은 스팸함으로 가는 일이 많습니다. 한 번 "스팸 아님"으로 옮기면 이후엔 잘 갑니다.</li>
 <li><b>내게 먼저 시험 발송:</b> 중요한 메일은 먼저 자기 네이버로 보내 제목과 첨부가 정상인지 봅니다.</li></ol></details>`;
+const COPY_TO = 'landma@naver.com'; // 보낸 메일의 숨은참조 사본을 받는 내 주소
 const MAX_FILES = 10;
 const MAX_MB = 24; // Cloudflare 한도는 본문 포함 합계 25MiB
 
@@ -105,7 +106,7 @@ ${ok ? `<div class="pop" id="pop" role="status"><div><i>✓</i><b>${escapeHtml(m
 <p class="hint">받는 사람에게 <b id="pv">아이디@${escapeHtml(dom)}</b> 로 보입니다 · 아이디는 영문만 · 한글은 이름 칸에</p></section>
 <section><h2><i>2</i>누구에게 보낼까요</h2>
 <input name="to" type="email" list="rc" inputmode="email" autocomplete="off" value="${val('to')}" placeholder="받는 사람 메일 주소" required><datalist id="rc">${rcpt}</datalist>
-<p class="hint">한 명만 · 전에 보낸 주소는 목록으로 나옵니다</p></section>
+<p class="hint">한 명만 · 전에 보낸 주소는 목록으로 나옵니다 · 내 사본이 ${COPY_TO} 로 같이 갑니다</p></section>
 <section><h2><i>3</i>무슨 내용인가요</h2>
 <input name="subject" value="${val('subject')}" placeholder="제목" required maxlength="200">
 <textarea name="text" placeholder="내용을 쓰세요" required>${val('text')}</textarea>
@@ -212,6 +213,7 @@ export async function mailRoute(request, url, env) {
     const out = await env.EMAIL.send({
       from: name ? { email: from, name } : from, to: v.to, subject: v.subject, [v.html ? 'html' : 'text']: v.text,
       ...(v.reply && { replyTo: v.reply }),
+      ...(v.to.toLowerCase() !== COPY_TO && { bcc: COPY_TO }),
       attachments: await Promise.all(files.map(async (f) => ({ filename: f.name, type: f.type || 'application/octet-stream', disposition: 'attachment', content: await f.arrayBuffer() }))),
     });
     msgid = out?.messageId ?? '';
