@@ -70,7 +70,8 @@ function validate(g, f) {
   const txt = JSON.stringify(g);
   if (!g || !g.intro || !Array.isArray(g.sections) || g.sections.length < 2) return false;
   if (txt.length < 250) return false;
-  const bad = (txt.match(NUM) || []).map(x => x.replace(/\.$/, '')).filter(x => !allowed.has(x) && !allowed.has(x.replace(/^0+/, '')));
+  const bad = (txt.match(NUM) || []).map(x => x.replace(/\.$/, '')).filter(x => !(/^\d{1,2}$/.test(x) && Number(x) <= 10) && !allowed.has(x) && !allowed.has(x.replace(/^0+/, ''))); // 한두 자리 작은 수(둘 셋 같은 세는 말)는 허용
+  if (bad.length) console.warn('사실에 없는 숫자:', bad.slice(0, 8).join(' '));
   return bad.length === 0;
 }
 
@@ -118,7 +119,7 @@ async function run(id, host, kvName, nsMap) {
   const entry = { slug: `${today()}-${Buffer.from(c).toString('hex').slice(0, 8)}-${type}`, key: `${c}:${type}`, date: today(), title, desc: nocomma(g.intro).slice(0, 140), body, ids: f.ids, by };
   console.log(id, title, by);
   if (dry) return console.log(JSON.stringify(entry, null, 1).slice(0, 1500));
-  await kvPut(ns, 'logs', JSON.stringify([entry, ...logs].slice(0, 60)));
+  await kvPut(ns, 'logs', JSON.stringify([entry, ...logs.filter(l => l.slug !== entry.slug)].slice(0, 60))); // 같은 날 다시 쓰면 바꿔 넣는다
 }
 
 (async () => {
