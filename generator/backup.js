@@ -62,7 +62,9 @@ async function d1Dump(db) {
   if (!dry) mkdirSync(dir, { recursive: true });
   const nss = (await (await get(`/accounts/${ACC}/storage/kv/namespaces?per_page=100`)).json()).result.filter(n => /^(vutykr|bodcar|seareal|new-usb|usbkr)/.test(n.title) || n.title === 'i-data');
   for (const n of nss) { try { ok.push(`kv ${n.title} ${await kvDump(n)}키`); } catch (e) { bad.push(`kv ${n.title} ${e.message}`); } }
-  const dbs = (await (await get(`/accounts/${ACC}/d1/database?per_page=100`)).json()).result.filter(d => /^(vutykr|bodcar|seareal|new-usb|usb)/.test(d.name));
+  let dbs = [];
+  try { dbs = (await (await get(`/accounts/${ACC}/d1/database?per_page=100`)).json()).result.filter(d => /^(vutykr|bodcar|seareal|new-usb|usb)/.test(d.name)); }
+  catch (e) { bad.push(`d1 목록 ${e.message.slice(-40)} — 토큰에 D1 읽기 권한이 없다 (Cloudflare 토큰 화면에서 계정 D1 읽기 권한을 더한다)`); }
   for (const d of dbs) { try { ok.push(`d1 ${d.name} ${await d1Dump(d)}행`); } catch (e) { bad.push(`d1 ${d.name} ${e.message}`); } }
   console.log(day, '백업 완료', ok.length, '건', ok.join(' | '));
   if (bad.length) console.warn('실패', bad.join(' | '));
