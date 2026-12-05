@@ -21,7 +21,7 @@ let ready = false;
 const ensure = async (db) => {
   if (ready) return;
   await db.prepare('CREATE TABLE IF NOT EXISTS subs(email TEXT, site TEXT, page TEXT, t INTEGER, tok TEXT, ok INTEGER DEFAULT 0, unsub INTEGER DEFAULT 0, PRIMARY KEY(email, site))').run();
-  for (const c of ['tok TEXT', 'ok INTEGER DEFAULT 0', 'unsub INTEGER DEFAULT 0']) await db.prepare('ALTER TABLE subs ADD COLUMN ' + c).run().catch(() => {}); // 이미 있으면 넘어간다
+  for (const c of ['tok TEXT', 'ok INTEGER DEFAULT 0', 'unsub INTEGER DEFAULT 0', 'last INTEGER DEFAULT 0']) await db.prepare('ALTER TABLE subs ADD COLUMN ' + c).run().catch(() => {}); // 이미 있으면 넘어간다
   ready = true;
 };
 // 확인 메일을 보낼 수 있는 도메인 (Cloudflare Email Service 에 올린 것). 그 밖의 사이트는 usb.kr 로 보낸다
@@ -81,4 +81,37 @@ export async function subsAdmin(env) {
     env.DB.prepare('SELECT email, site, page, t, ok, unsub FROM subs ORDER BY t DESC LIMIT 50').all(),
   ]);
   return Response.json({ bySite: by.results ?? [], recent: last.results ?? [] }, { headers: { 'cache-control': 'no-store' } });
+}
+
+// ---------- 가격 내림 소식 메일 (매일 한 번 돈다 · 한 사람에게 7일에 한 번까지) ----------
+// 확인(더블 옵트인)을 마치고 거부하지 않은 구독자에게만 보낸다. 그 사이트에서 오늘 내린 상품이 3개 이상일 때만 보낸다.
+const WEEK = 7 * 86400e3, MAX_PER_RUN = 80, MIN_DROPS = 3;
+const won = (n) => (n >= 10000 ? `${Math.round(n / 1000) / 10}만원`.replace('.0만', '만') : `${n}원`);
+export async function sendDigest(env, { dry = false } = {}) {
+  await ensure(env.DB);
+  const due = (await env.DB.prepare('SELECT email, site, tok FROM subs WHERE ok=1 AND unsub=0 AND tok IS NOT NULL AND last < ? ORDER BY last LIMIT 400').bind(Date.now() - WEEK).all()).results ?? [];
+  const bySite = new Map();
+  for (const r of due) bySite.set(r.site, [...(bySite.get(r.site) ?? []), r]);
+  const log = []; let sent = 0;
+  for (const [site, subs] of bySite) {
+    let info = null;
+    try { const r = await fetch(`https://${site}/api/drops`, { signal: AbortSignal.timeout(15000) }); if (r.ok) info = await r.json(); } catch { /* 다음 사이트로 */ }
+    const drops = (info?.drops ?? []).filter((d) => d.pct >= 5);
+    if (drops.length < MIN_DROPS) { log.push(`${site} 내린 상품 ${drops.length}개라 건너뜀 (대기 ${subs.length}명)`); continue; }
+    const dom = FROMS.find((d) => site === d || site.endsWith('.' + d)) ?? 'usb.kr';
+    for (const u of subs) {
+      if (sent >= MAX_PER_RUN) { log.push('한 번에 보낼 수 있는 수를 넘어 나머지는 다음 회차로'); return log; }
+      const off = `https://usb.kr/sub/unsub?t=${u.tok}`;
+      const lines = drops.map((d) => `- ${d.name}\n  ${won(d.old)} → ${won(d.cur)} (${d.pct}% 내림)${d.rocket ? ' 로켓배송' : ''}\n  ${d.url}`).join('\n\n');
+      const text = `${info.name} 에서 최근 가격이 내린 상품을 알려 드립니다.\n\n${lines}\n\n이 사이트가 기록한 가격 기준이며 가격과 재고는 쿠팡에서 수시로 바뀝니다. 구매 전에 쿠팡에서 확인해 주세요.\n${info.name} 는 쿠팡 파트너스 활동의 일환으로 이 링크를 통한 구매에 수수료를 받을 수 있습니다.\n\n수신을 원하지 않으면 아래 링크를 눌러 주세요 (바로 거부됩니다).\n${off}\n발신 ${site} · 문의 help@${site.replace(/^www\./, '')}`;
+      if (!dry) {
+        try { await env.EMAIL.send({ from: { email: `no-reply@${dom}`, name: info.name }, to: u.email, subject: `(광고) [${info.name}] 가격이 내린 상품 ${drops.length}개`, text }); } catch (e) { log.push(`${site} 발송 실패 ${String(e.message).slice(0, 60)}`); continue; }
+        await env.DB.prepare('UPDATE subs SET last=? WHERE email=? AND site=?').bind(Date.now(), u.email, u.site).run();
+      }
+      sent++;
+    }
+    log.push(`${site} ${dry ? '보낼 예정' : '발송'} ${subs.length}명 · 내린 상품 ${drops.length}개`);
+  }
+  if (!log.length) log.push(`보낼 구독자 없음 (대기 ${due.length}명)`);
+  return log;
 }

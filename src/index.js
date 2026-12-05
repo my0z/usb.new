@@ -8,7 +8,7 @@ import { bestGroups, bestIndexPage, bestPage, bestUrl } from './views/best.js';
 import { dealsPage } from './views/deals.js';
 import { goPage } from './views/go.js';
 import { mailRoute } from './lib/mail.js';
-import { subRoute, subsAdmin } from './lib/subs.js';
+import { subRoute, subsAdmin, sendDigest } from './lib/subs.js';
 import { boardRoute, recentPosts, countVisit, exStats } from './lib/board.js';
 import { firecrawlCredits } from './lib/firecrawl.js';
 import { ASSET_VERSION, setTracking, setInlineCss } from './views/layout.js';
@@ -517,6 +517,8 @@ const maskIp = (ip) => { // 셋째 자리를 별표로 가린 값만 쓴다
 };
 
 export default {
+  // 매일 10시(한국) 가격 내림 소식 메일
+  async scheduled(event, env, ctx) { ctx.waitUntil(sendDigest(env).then((l) => console.log(l.join(' | ')))); },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.hostname === 'www.scsi.kr') return redirect(`https://scsi.kr${url.pathname}${url.search}`, 301);
@@ -557,6 +559,11 @@ export default {
       return new Response(null, { status: 204, headers: returning ? {} : { 'set-cookie': 'uv=1; Max-Age=31536000; Path=/; Secure; SameSite=Lax' } });
     }
 
+    // 가격 내림 소식 메일: 관리자 시험 (기본은 보낼 예정만 보여 주고 ?send=1 이면 실제로 보낸다)
+    if (url.pathname === '/0/digest') {
+      if (!env?.ADMIN_KEY || !isAdmin(request, url, env)) return new Response('Forbidden', { status: 403 });
+      return new Response((await sendDigest(env, { dry: url.searchParams.get('send') !== '1' })).join('\n'), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     // 작성 일시: 2026-12-03 20:11 — 관리자: 메일 발송. 캐시를 타지 않게 여기서 처리한다. ADMIN_KEY 가 없으면 열지 않고 이유를 알려준다
     if (url.pathname === '/0/mail') {
       if (!env?.ADMIN_KEY) return page('<meta name="viewport" content="width=device-width"><p>ADMIN_KEY 시크릿이 없어 메일 보내기가 잠겨 있습니다</p>', { status: 503, cache: 'no-store', noindex: true });
