@@ -18,6 +18,7 @@ const SITES = [
   { key: 'pemily', name: 'pemily.kr', url: 'https://pemily.kr/0', env: 'PEMILY_ADMIN_PASSWORD' },
   { key: 'bebepong', name: 'bbping.kr', url: 'https://bbping.kr/0', env: 'BEBEPONG_ADMIN_PASSWORD' },
   { key: 'noridong', name: 'noridong.com', url: 'https://noridong.com/0', env: 'NORIDONG_ADMIN_PASSWORD', shared: true, direct: true }, // 같은 워커라 비밀번호가 다른 사이트와 같다
+  { key: 'moban', name: 'moban.kr', url: 'https://moban.kr/0', env: 'MOBAN_ADMIN_PASSWORD', shared: true, direct: true }, // 같은 워커라 비밀번호가 다른 사이트와 같다 (2026-12-05 추가)
 ];
 
 // 카드를 누르면 가는 주소: 기본은 그 사이트의 /0 로 바로 간다 (direct: false 로 적은 사이트만 이 사이트 안의 중계 경로로 비밀번호 없이 연다)
