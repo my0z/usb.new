@@ -16,9 +16,11 @@ DEALS="30 7 * * * cd $REPO && $NODE generator/deals.js >> $LOG 2>&1"
 LOGS="40 */3 * * * cd $REPO && $NODE generator/sites-log.js >> $LOG 2>&1"
 # 매주 월요일 05:50 에 사이트별 네이버 검색 순위를 잰다
 RANK="50 5 * * 1 cd $REPO && $NODE generator/rank.js >> $LOG 2>&1"
+# 매일 04:20 에 KV 와 D1 을 ~/backups 에 백업한다 (14일 보관)
+BACKUP="20 4 * * * cd $REPO && $NODE generator/backup.js >> $LOG 2>&1"
 # 서치콘솔에서 순위 4~30위인 글의 제목을 그 검색어에 맞게 손본다 (하루 최대 3건)
 REFRESH="40 6 * * * cd $REPO && $NODE generator/refresh.js >> $LOG 2>&1"
-{ crontab -l 2>/dev/null | grep -v 'generator/run.js' | grep -v 'generator/queue.js' | grep -v 'generator/deals.js' | grep -v 'generator/refresh.js' | grep -v 'generator/sites-log.js' | grep -v 'generator/rank.js' | grep -v 'git pull' || true; echo "$LINE"; echo "$QUEUE"; echo "$PULL"; echo "$DEALS"; echo "$REFRESH"; echo "$LOGS"; echo "$RANK"; } | crontab -
+{ crontab -l 2>/dev/null | grep -v 'generator/run.js' | grep -v 'generator/queue.js' | grep -v 'generator/deals.js' | grep -v 'generator/refresh.js' | grep -v 'generator/sites-log.js' | grep -v 'generator/rank.js' | grep -v 'generator/backup.js' | grep -v 'git pull' || true; echo "$LINE"; echo "$QUEUE"; echo "$PULL"; echo "$DEALS"; echo "$REFRESH"; echo "$LOGS"; echo "$RANK"; echo "$BACKUP"; } | crontab -
 echo "등록됨:"
 crontab -l | grep 'generator/'
 echo "로그: $LOG"
