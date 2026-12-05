@@ -3,7 +3,19 @@
 import { escapeHtml, htmlResponse } from './html.js';
 
 // 보낼 수 있는 도메인. Cloudflare Email Service 에 올린 것만 실제로 나간다. 도메인을 더하면 여기에 적는다
-const DOMAINS = ['usb.kr', 'bodcar.com', 'vuty.kr', 'seareal.kr', 'zakgong.com', 'scsi.kr', 'pemily.kr'];
+const BASE = ['usb.kr', 'scsi.kr'];
+// 그룹 사이트 도메인은 vuty.kr 이 알려 주는 목록에서 자동으로 가져온다 (새 도메인을 등록하면 따라 들어온다 · 가져오지 못하면 아래 기본 목록)
+const FALLBACK = ['bodcar.com', 'vuty.kr', 'seareal.kr', 'zakgong.com', 'pemily.kr'];
+let DOMAINS = [...BASE, ...FALLBACK], domAt = 0;
+async function loadDomains() {
+  if (Date.now() - domAt < 600000) return;
+  domAt = Date.now();
+  try {
+    const r = await fetch('https://vuty.kr/api/mail-domains', { cf: { cacheTtl: 600 } });
+    const l = r.ok ? await r.json() : [];
+    if (Array.isArray(l) && l.length) DOMAINS = [...new Set([...BASE, ...l.filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))])];
+  } catch { /* 기본 목록을 쓴다 */ }
+}
 const TIPS = `<details class="tips"><summary>받았는지 확인하는 방법</summary><ol>
 <li><b>반송 메일 보기:</b> 보낸 주소가 없거나 막히면 몇 초 안에 반송 안내가 <b>보낸 주소</b>로 돌아옵니다. 받기 전달을 켜 두었으니 네이버 받은편지함에 "메일 발송이 실패하였습니다"가 오는지 보세요. 안 오면 대부분 전달된 것입니다.</li>
 <li><b>Cloudflare 기록:</b> 대시보드 이메일 전송, 로그에서 아래 메시지 번호로 찾으면 delivered 또는 bounced 상태가 나옵니다.</li>
@@ -185,6 +197,7 @@ async function recent(env) {
 }
 
 export async function mailRoute(request, url, env) {
+  await loadDomains();
   if (request.method !== 'POST') {
     const n = Number(url.searchParams.get('id') || url.searchParams.get('re'));
     if (n) {
