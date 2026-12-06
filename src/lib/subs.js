@@ -26,16 +26,28 @@ const ensure = async (db) => {
 };
 // 확인 메일을 보낼 수 있는 도메인 (Cloudflare Email Service 에 올린 것). 그 밖의 사이트는 usb.kr 로 보낸다
 const FROMS = ['usb.kr', 'bodcar.com', 'vuty.kr', 'seareal.kr', 'zakgong.com', 'scsi.kr', 'pemily.kr'];
+const H = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const wonF = (n) => Number(n).toLocaleString('ko-KR') + '원';
+// 가운데 정렬 메일 틀. 맨 위에 추천 상품 썸네일과 링크를 넣는다
+function mailHtml(name, host, picks, bodyHtml) {
+  const top = (picks ?? []).length
+    ? `<p style="margin:0 0 8px;font-size:13px;color:#888">오늘의 추천 상품</p><table role="presentation" align="center" style="margin:0 auto 22px;border-collapse:collapse"><tr>${picks.map((p) => `<td style="padding:6px;text-align:center;vertical-align:top;width:${Math.floor(100 / picks.length)}%"><a href="${H(p.url)}" style="text-decoration:none;color:#222"><img src="${H(p.image)}" width="150" alt="${H(p.name)}" style="width:150px;max-width:100%;height:150px;object-fit:cover;border-radius:12px;border:1px solid #eee"><br><span style="font-size:13px;line-height:1.4;display:block;margin-top:6px">${H(p.name)}</span>${p.price ? `<b style="font-size:14px">${wonF(p.price)}</b>` : ''}</a></td>`).join('')}</tr></table>`
+    : '';
+  return `<!doctype html><html lang="ko"><meta charset="utf-8"><body style="margin:0;background:#f6f6f6"><div style="max-width:560px;margin:0 auto;padding:24px 16px;text-align:center;font:15px/1.7 system-ui,'Malgun Gothic',sans-serif;color:#222"><div style="background:#fff;border-radius:16px;padding:24px 18px"><a href="https://${H(host)}" style="font-size:20px;font-weight:800;color:#222;text-decoration:none">${H(name)}</a><div style="height:16px"></div>${top}${bodyHtml}</div><p style="font-size:12px;color:#999;margin-top:14px">${H(host)}</p></div></body></html>`;
+}
+async function picksOf(site) {
+  try { const r = await fetch(`https://${site}/api/drops`, { signal: AbortSignal.timeout(8000) }); if (r.ok) { const j = await r.json(); return { picks: j.picks ?? [], name: j.name ?? site }; } } catch { /* 추천 없이 보낸다 */ }
+  return { picks: [], name: site };
+}
 const page = (t, body) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title><body style="font:16px/1.7 system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px;text-align:center"><h1 style="font-size:22px">${t}</h1><p>${body}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 async function sendConfirm(env, email, site, tok) {
   const dom = FROMS.find((d) => site === d || site.endsWith('.' + d)) ?? 'usb.kr';
-  const link = `https://usb.kr/sub/confirm?t=${tok}`, off = `https://usb.kr/sub/unsub?t=${tok}`;
-  await env.EMAIL.send({
-    from: { email: `no-reply@${dom}`, name: site },
-    to: email,
-    subject: `[${site}] 구독 확인을 부탁드립니다`,
-    text: `${site} 에서 가격 소식 메일 구독 신청을 받았습니다.\n\n본인이 신청했다면 아래 링크를 눌러 확인해 주세요. 확인하기 전에는 광고성 메일을 보내지 않습니다.\n${link}\n\n신청한 적이 없다면 이 메일을 무시하세요. 아무 일도 일어나지 않습니다.\n수신을 원하지 않으면 ${off} 에서 바로 거부할 수 있습니다.`,
-  });
+  const lh = SITES.test(site) ? site : 'usb.kr'; // 링크도 사이트 자기 주소로
+  const link = `https://${lh}/sub/confirm?t=${tok}`, off = `https://${lh}/sub/unsub?t=${tok}`;
+  const { picks, name } = lh === 'usb.kr' ? { picks: [], name: site } : await picksOf(site);
+  const text = `${site} 에서 가격 소식 메일 구독 신청을 받았습니다.\n\n본인이 신청했다면 아래 링크를 눌러 확인해 주세요. 확인하기 전에는 광고성 메일을 보내지 않습니다.\n${link}\n\n신청한 적이 없다면 이 메일을 무시하세요. 아무 일도 일어나지 않습니다.\n수신을 원하지 않으면 ${off} 에서 바로 거부할 수 있습니다.`;
+  const body = `<p>${H(site)} 에서 가격 소식 메일 구독 신청을 받았습니다.</p><p>본인이 신청했다면 아래 버튼을 눌러 확인해 주세요.<br>확인하기 전에는 광고성 메일을 보내지 않습니다.</p><p style="margin:22px 0"><a href="${link}" style="background:#4f46e5;color:#fff;padding:12px 26px;border-radius:999px;text-decoration:none;font-weight:700">구독 확인하기</a></p><p style="font-size:13px;color:#888">신청한 적이 없다면 이 메일을 무시하세요. 아무 일도 일어나지 않습니다.<br>수신을 원하지 않으면 <a href="${off}" style="color:#888">여기</a>에서 바로 거부할 수 있습니다.</p>`;
+  await env.EMAIL.send({ from: { email: `no-reply@${dom}`, name: site }, to: email, subject: `[${site}] 구독 확인을 부탁드립니다`, text, html: mailHtml(name, site, picks, body) });
 }
 
 export async function subRoute(request, url, env) {
@@ -101,11 +113,12 @@ export async function sendDigest(env, { dry = false } = {}) {
     const dom = FROMS.find((d) => site === d || site.endsWith('.' + d)) ?? 'usb.kr';
     for (const u of subs) {
       if (sent >= MAX_PER_RUN) { log.push('한 번에 보낼 수 있는 수를 넘어 나머지는 다음 회차로'); return log; }
-      const off = `https://usb.kr/sub/unsub?t=${u.tok}`;
+      const off = `https://${SITES.test(site) ? site : 'usb.kr'}/sub/unsub?t=${u.tok}`;
       const lines = drops.map((d) => `- ${d.name}\n  ${won(d.old)} → ${won(d.cur)} (${d.pct}% 내림)${d.rocket ? ' 로켓배송' : ''}\n  ${d.url}`).join('\n\n');
       const text = `${info.name} 에서 최근 가격이 내린 상품을 알려 드립니다.\n\n${lines}\n\n이 사이트가 기록한 가격 기준이며 가격과 재고는 쿠팡에서 수시로 바뀝니다. 구매 전에 쿠팡에서 확인해 주세요.\n${info.name} 는 쿠팡 파트너스 활동의 일환으로 이 링크를 통한 구매에 수수료를 받을 수 있습니다.\n\n수신을 원하지 않으면 아래 링크를 눌러 주세요 (바로 거부됩니다).\n${off}\n발신 ${site} · 문의 help@${site.replace(/^www\./, '')}`;
+      const html = mailHtml(info.name, site, info.picks, `<p>최근 가격이 내린 상품을 알려 드립니다.</p><table role="presentation" align="center" style="margin:0 auto;border-collapse:collapse;width:100%">${drops.map((d) => `<tr><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:center"><a href="${H(d.url)}" style="color:#222;text-decoration:none"><b>${H(d.name)}</b><br><span style="color:#999;text-decoration:line-through">${wonF(d.old)}</span> → <b style="color:#e11d48">${wonF(d.cur)}</b> (${d.pct}% 내림)${d.rocket ? ' 로켓배송' : ''}</a></td></tr>`).join('')}</table><p style="font-size:12px;color:#888;margin-top:18px">이 사이트가 기록한 가격 기준이며 가격과 재고는 쿠팡에서 수시로 바뀝니다. 구매 전에 쿠팡에서 확인해 주세요.<br>쿠팡 파트너스 활동의 일환으로 이 링크를 통한 구매에 수수료를 받을 수 있습니다.</p><p style="font-size:12px;color:#888">수신을 원하지 않으면 <a href="${off}" style="color:#888">여기</a>를 눌러 주세요 (바로 거부됩니다).<br>문의 help@${H(site.replace(/^www\./, ''))}</p>`);
       if (!dry) {
-        try { await env.EMAIL.send({ from: { email: `no-reply@${dom}`, name: info.name }, to: u.email, subject: `(광고) [${info.name}] 가격이 내린 상품 ${drops.length}개`, text }); } catch (e) { log.push(`${site} 발송 실패 ${String(e.message).slice(0, 60)}`); continue; }
+        try { await env.EMAIL.send({ from: { email: `no-reply@${dom}`, name: info.name }, to: u.email, subject: `(광고) [${info.name}] 가격이 내린 상품 ${drops.length}개`, text, html }); } catch (e) { log.push(`${site} 발송 실패 ${String(e.message).slice(0, 60)}`); continue; }
         await env.DB.prepare('UPDATE subs SET last=? WHERE email=? AND site=?').bind(Date.now(), u.email, u.site).run();
       }
       sent++;
