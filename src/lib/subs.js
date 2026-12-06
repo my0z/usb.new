@@ -40,7 +40,7 @@ async function picksOf(site) {
   try { const r = await fetch(`https://${site}/api/drops`, { signal: AbortSignal.timeout(8000) }); if (r.ok) { const j = await r.json(); return { picks: j.picks ?? [], name: j.name ?? site, theme: j.theme }; } } catch { /* 추천 없이 보낸다 */ }
   return { picks: [], name: site, theme: null };
 }
-const page = (t, body) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title><body style="font:16px/1.7 system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px;text-align:center"><h1 style="font-size:22px">${t}</h1><p>${body}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+const page = (t, body, go) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title><body style="font:16px/1.7 system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px;text-align:center"><h1 style="font-size:22px">${t}</h1><p>${body}</p>${go ? `<p style="color:#777;font-size:14px"><span id="n">5</span>초 후 <a href="https://${go}/">${go}</a> 로 이동합니다.</p><script>var n=5,e=document.getElementById('n'),t=setInterval(function(){n--;e.textContent=n;if(n<=0){clearInterval(t);location.href='https://${go}/'}},1000)</script>` : ''}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 async function sendConfirm(env, email, site, tok) {
   const dom = FROMS.find((d) => site === d || site.endsWith('.' + d)) ?? 'usb.kr';
   const lh = SITES.test(site) ? site : 'usb.kr'; // 링크도 사이트 자기 주소로
@@ -58,9 +58,11 @@ export async function subRoute(request, url, env) {
     if (!/^[0-9a-f-]{36}$/.test(tok)) return page('잘못된 링크입니다', '메일의 링크를 다시 눌러 주세요.');
     await ensure(env.DB);
     const on = url.pathname === '/sub/confirm';
+    const row = await env.DB.prepare('SELECT site FROM subs WHERE tok=?').bind(tok).first().catch(() => null);
+    const go = row && SITES.test(row.site) ? row.site : '';
     const r = await (on ? env.DB.prepare('UPDATE subs SET ok=1, unsub=0 WHERE tok=? AND unsub=0') : env.DB.prepare('UPDATE subs SET unsub=1, ok=0 WHERE tok=?')).bind(tok).run();
-    if (!r.meta?.changes) return page('처리할 구독이 없습니다', on ? '이미 수신을 거부했거나 없는 신청입니다.' : '이미 처리되었거나 없는 신청입니다.');
-    return page(on ? '구독이 확정되었습니다' : '수신을 거부했습니다', on ? '고맙습니다. 가격 소식을 주 1회 이하로 보내 드립니다. 언제든 메일 안의 링크로 거부할 수 있습니다.' : '앞으로 광고성 메일을 보내지 않습니다.');
+    if (!r.meta?.changes) return page('처리할 구독이 없습니다', on ? '이미 수신을 거부했거나 없는 신청입니다.' : '이미 처리되었거나 없는 신청입니다.', go);
+    return page(on ? '구독이 확정되었습니다' : '수신을 거부했습니다', on ? '고맙습니다. 가격 소식을 주 1회 이하로 보내 드립니다. 언제든 메일 안의 링크로 거부할 수 있습니다.' : '앞으로 광고성 메일을 보내지 않습니다.', go);
   }
   if (url.pathname === '/sub.js') return new Response(JS, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
   let site = '';
