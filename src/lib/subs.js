@@ -93,6 +93,14 @@ export async function subRoute(request, url, env) {
       return Response.json({ ok: false }, { status: 502, headers: cors });
     }
   }
+  else { // 이미 신청한 주소: 아직 확정 전이거나 거부했던 경우에는 확인 메일을 다시 보낸다 (1분에 한 번)
+    const row = await env.DB.prepare('SELECT tok, ok, unsub, t FROM subs WHERE email=? AND site=?').bind(email, site).first().catch(() => null);
+    if (row && !(row.ok && !row.unsub) && Date.now() - row.t > 60000 && env.EMAIL) {
+      const nt = row.unsub ? crypto.randomUUID() : row.tok;
+      await env.DB.prepare('UPDATE subs SET tok=?, unsub=0, ok=0, t=? WHERE email=? AND site=?').bind(nt, Date.now(), email, site).run().catch(() => {});
+      try { await sendConfirm(env, email, site, nt); } catch { return Response.json({ ok: false }, { status: 502, headers: cors }); }
+    }
+  }
   return Response.json({ ok: true }, { headers: cors });
 }
 
