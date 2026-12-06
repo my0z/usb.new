@@ -544,6 +544,15 @@ export default {
 
     // 작성 일시: 2026-12-04 18:35 — 메일 구독 띠(/sub.js)와 구독 접수(/sub). 사이트 8곳이 같이 쓴다
     if (url.pathname === '/sub.js' || url.pathname === '/sub' || url.pathname === '/sub/confirm' || url.pathname === '/sub/unsub') return subRoute(request, url, env);
+    if (url.pathname === '/0/domains') { // 내 도메인 목록과 오늘(한국시간 0시부터 24시) 방문자 수
+      if (!isAdmin(request, url, env)) return notFound(url);
+      let rows = [];
+      try { const r = await fetch('https://vuty.kr/api/today-visitors', { signal: AbortSignal.timeout(15000) }); rows = r.ok ? await r.json() : []; } catch { /* 빈 목록 */ }
+      const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const tr = rows.map((r) => `<tr><td><a href="https://${esc(r.host)}" target="_blank" rel="noopener">${esc(r.host)}</a><small>${esc(r.domains.filter((d) => d !== r.host).join(' · '))}</small></td><td class="n">${r.u == null ? '-' : Number(r.u).toLocaleString('ko-KR')}</td></tr>`).join('');
+      const sum = rows.reduce((a, r) => a + (r.u || 0), 0);
+      return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>내 도메인</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px}table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1px solid #8884;text-align:left}th:last-child,.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}small{display:block;color:#888}</style><h1>내 도메인</h1><table><tr><th>도메인</th><th>오늘 방문자</th></tr>${tr || '<tr><td colspan="2">목록을 가져오지 못했습니다</td></tr>'}<tr><td><b>합계</b></td><td class="n">${sum.toLocaleString('ko-KR')}</td></tr></table><p><small>한국시간 오늘 0시부터 24시 · 사람 방문자 (중복 제외)</small></p>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     if (url.pathname === '/0/subs') return isAdmin(request, url, env) ? subsAdmin(env) : notFound(url);
 
     // 방문 비콘. 자바스크립트를 실행한 브라우저만 보내므로 크롤러와 AI 봇은 제외된다.
