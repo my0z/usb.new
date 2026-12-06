@@ -41,6 +41,13 @@ async function picksOf(site) {
   return { picks: [], name: site, theme: null };
 }
 const page = (t, body, go) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title><body style="font:16px/1.7 system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px;text-align:center"><h1 style="font-size:22px">${t}</h1><p>${body}</p>${go ? `<p style="color:#777;font-size:14px"><span id="n">5</span>초 후 <a href="https://${go}/">${go}</a> 로 이동합니다.</p><script>var n=5,e=document.getElementById('n'),t=setInterval(function(){n--;e.textContent=n;if(n<=0){clearInterval(t);location.href='https://${go}/'}},1000)</script>` : ''}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+// 사이트 자기 도메인으로 보낸다. 그 도메인이 아직 메일 서비스에 등록되지 않아 실패하면 usb.kr 로 다시 보낸다
+async function sendAs(env, site, name, msg) {
+  try { return await env.EMAIL.send({ from: { email: `no-reply@${site}`, name }, ...msg }); } catch (e) {
+    if (site === 'usb.kr') throw e;
+    return await env.EMAIL.send({ from: { email: 'no-reply@usb.kr', name }, ...msg });
+  }
+}
 async function sendConfirm(env, email, site, tok) {
   const dom = FROMS.find((d) => site === d || site.endsWith('.' + d)) ?? 'usb.kr';
   const lh = SITES.test(site) ? site : 'usb.kr'; // 링크도 사이트 자기 주소로
@@ -49,7 +56,7 @@ async function sendConfirm(env, email, site, tok) {
   const { G } = look(theme);
   const text = `${site} 에서 가격 소식 메일 구독 신청을 받았습니다.\n\n본인이 신청했다면 아래 링크를 눌러 확인해 주세요. 확인하기 전에는 광고성 메일을 보내지 않습니다.\n${link}\n\n신청한 적이 없다면 이 메일을 무시하세요. 아무 일도 일어나지 않습니다.\n수신을 원하지 않으면 ${off} 에서 바로 거부할 수 있습니다.`;
   const body = `<p>${H(site)} 에서 가격 소식 메일 구독 신청을 받았습니다.</p><p>본인이 신청했다면 아래 버튼을 눌러 확인해 주세요.<br>확인하기 전에는 광고성 메일을 보내지 않습니다.</p><p style="margin:22px 0"><a href="${link}" style="${G};color:#fff;padding:14px 34px;border-radius:999px;text-decoration:none;font-weight:800;font-size:16px;display:inline-block">구독 확인하기</a></p><p style="font-size:13px;color:#888">신청한 적이 없다면 이 메일을 무시하세요. 아무 일도 일어나지 않습니다.<br>수신을 원하지 않으면 <a href="${off}" style="color:#888">여기</a>에서 바로 거부할 수 있습니다.</p>`;
-  await env.EMAIL.send({ from: { email: `no-reply@${dom}`, name: "구독확인" }, to: email, subject: `[${site}] 구독 확인을 부탁드립니다`, text, html: mailHtml(name, site, picks, body, theme) });
+  await sendAs(env, site, '구독확인', { to: email, subject: `[${site}] 구독 확인을 부탁드립니다`, text, html: mailHtml(name, site, picks, body, theme) });
 }
 
 export async function subRoute(request, url, env) {
@@ -123,7 +130,7 @@ export async function sendDigest(env, { dry = false } = {}) {
       const { P1, PB } = look(info.theme);
       const html = mailHtml(info.name, site, info.picks, `<p>최근 가격이 내린 상품을 알려 드립니다.</p><table role="presentation" align="center" style="margin:0 auto;border-collapse:collapse;width:100%">${drops.map((d) => `<tr><td style="padding:8px 0;border-bottom:1px dashed ${PB};text-align:center"><a href="${H(d.url)}" style="color:#222;text-decoration:none"><b>${H(d.name)}</b><br><span style="color:#999;text-decoration:line-through">${wonF(d.old)}</span> → <b style="color:#e11d48">${wonF(d.cur)}</b> (${d.pct}% 내림)${d.rocket ? ' 로켓배송' : ''}</a></td></tr>`).join('')}</table><p style="font-size:12px;color:#888;margin-top:18px">이 사이트가 기록한 가격 기준이며 가격과 재고는 쿠팡에서 수시로 바뀝니다. 구매 전에 쿠팡에서 확인해 주세요.<br>쿠팡 파트너스 활동의 일환으로 이 링크를 통한 구매에 수수료를 받을 수 있습니다.</p><p style="font-size:12px;color:#888">수신을 원하지 않으면 <a href="${off}" style="color:#888">여기</a>를 눌러 주세요 (바로 거부됩니다).<br>문의 help@${H(site.replace(/^www\./, ''))}</p>`, info.theme);
       if (!dry) {
-        try { await env.EMAIL.send({ from: { email: `no-reply@${dom}`, name: '가격소식' }, to: u.email, subject: `(광고) [${info.name}] 가격이 내린 상품 ${drops.length}개`, text, html }); } catch (e) { log.push(`${site} 발송 실패 ${String(e.message).slice(0, 60)}`); continue; }
+        try { await sendAs(env, site, '가격소식', { to: u.email, subject: `(광고) [${info.name}] 가격이 내린 상품 ${drops.length}개`, text, html }); } catch (e) { log.push(`${site} 발송 실패 ${String(e.message).slice(0, 60)}`); continue; }
         await env.DB.prepare('UPDATE subs SET last=? WHERE email=? AND site=?').bind(Date.now(), u.email, u.site).run();
       }
       sent++;
