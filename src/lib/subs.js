@@ -49,7 +49,7 @@ async function sendConfirm(env, email, site, tok) {
   const { G } = look(theme);
   const text = `${site} 에서 가격 소식 메일 구독 신청을 받았습니다.\n\n본인이 신청했다면 아래 링크를 눌러 확인해 주세요. 확인하기 전에는 광고성 메일을 보내지 않습니다.\n${link}\n\n신청한 적이 없다면 이 메일을 무시하세요. 아무 일도 일어나지 않습니다.\n수신을 원하지 않으면 ${off} 에서 바로 거부할 수 있습니다.`;
   const body = `<p>${H(site)} 에서 가격 소식 메일 구독 신청을 받았습니다.</p><p>본인이 신청했다면 아래 버튼을 눌러 확인해 주세요.<br>확인하기 전에는 광고성 메일을 보내지 않습니다.</p><p style="margin:22px 0"><a href="${link}" style="${G};color:#fff;padding:14px 34px;border-radius:999px;text-decoration:none;font-weight:800;font-size:16px;display:inline-block">구독 확인하기</a></p><p style="font-size:13px;color:#888">신청한 적이 없다면 이 메일을 무시하세요. 아무 일도 일어나지 않습니다.<br>수신을 원하지 않으면 <a href="${off}" style="color:#888">여기</a>에서 바로 거부할 수 있습니다.</p>`;
-  await env.EMAIL.send({ from: { email: `no-reply@${dom}`, name: site }, to: email, subject: `[${site}] 구독 확인을 부탁드립니다`, text, html: mailHtml(name, site, picks, body, theme) });
+  await env.EMAIL.send({ from: { email: `no-reply@${dom}`, name: "구독확인" }, to: email, subject: `[${site}] 구독 확인을 부탁드립니다`, text, html: mailHtml(name, site, picks, body, theme) });
 }
 
 export async function subRoute(request, url, env) {
