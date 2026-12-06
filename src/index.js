@@ -7,7 +7,7 @@ import { statsPage } from './views/stats.js';
 import { bestGroups, bestIndexPage, bestPage, bestUrl } from './views/best.js';
 import { dealsPage } from './views/deals.js';
 import { goPage } from './views/go.js';
-import { mailRoute, domainsPage } from './lib/mail.js';
+import { mailRoute } from './lib/mail.js';
 import { subRoute, subsAdmin, sendDigest } from './lib/subs.js';
 import { boardRoute, recentPosts, countVisit, exStats } from './lib/board.js';
 import { firecrawlCredits } from './lib/firecrawl.js';
@@ -541,11 +541,15 @@ export default {
 
     // 작성 일시: 2026-12-03 21:24 — mail.usb.kr 로 들어오면 메일 보내기 화면으로 보낸다 (쿠키가 usb.kr/0 에 걸려 있어 본 도메인에서 연다)
     if (url.hostname === 'mail.usb.kr') return redirect(`https://usb.kr/0/mail${url.search || '?m=1'}`, 302);
+    // 작성 일시: 2026-12-06 16:30 — domain.usb.kr 은 내 도메인 목록으로 보낸다 (관리자 쿠키가 usb.kr/0 에 있다)
+    if (url.hostname === 'domain.usb.kr') return redirect(`https://usb.kr/0/domains${url.search || '?m=1'}`, 302);
 
     // 작성 일시: 2026-12-04 18:35 — 메일 구독 띠(/sub.js)와 구독 접수(/sub). 사이트 8곳이 같이 쓴다
     if (url.pathname === '/sub.js' || url.pathname === '/sub' || url.pathname === '/sub/confirm' || url.pathname === '/sub/unsub') return subRoute(request, url, env);
     if (url.pathname === '/0/domains') { // 내 도메인 목록과 오늘(한국시간 0시부터 24시) 방문자 수
-      if (!isAdmin(request, url, env)) return notFound(url);
+      // 작성 일시: 2026-12-06 16:30 — ?key= 로 열면 쿠키를 심고 주소에서 키를 지운다. 키가 없으면 메인으로 보내지 않고 이유를 보여 준다
+      if (env?.ADMIN_KEY && url.searchParams.get('key') === env.ADMIN_KEY) return new Response(null, { status: 302, headers: { location: '/0/domains', 'set-cookie': `adm=${env.ADMIN_KEY}; Path=/0; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' } });
+      if (!isAdmin(request, url, env)) return page('<meta name="viewport" content="width=device-width"><p style="font:16px system-ui;max-width:420px;margin:15vh auto;padding:0 16px">관리자 키가 필요합니다. 주소 끝에 <b>?key=내키</b> 를 붙여 한 번 여세요.<br>예: domain.usb.kr/?key=내키</p>', { status: 401, cache: 'no-store', noindex: true });
       let rows = [];
       try { const r = await fetch('https://vuty.kr/api/today-visitors', { signal: AbortSignal.timeout(15000) }); rows = r.ok ? await r.json() : []; } catch { /* 빈 목록 */ }
       const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), utc = new Date().toISOString().slice(0, 10);
@@ -587,9 +591,6 @@ export default {
       if (url.searchParams.get('key') === env.ADMIN_KEY) res.headers.append('set-cookie', `adm=${env.ADMIN_KEY}; Path=/0; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
       return res;
     }
-
-    // 작성 일시: 2026-12-06 16:05 — 관리자: 내 도메인 목록
-    if (url.pathname === '/0/domains') return isAdmin(request, url, env) ? domainsPage() : notFound(url);
 
     // 관리자: 글 생성 요청 지우기 (대기 · 완료 · 실패 상관없이)
     if (request.method === 'POST' && url.pathname === '/0/gen/delete') {
