@@ -11,7 +11,7 @@ import { loadEnv } from './lib/env.js';
 
 loadEnv();
 const API = 'https://api.cloudflare.com/client/v4';
-const ACC = process.env.CLOUDFLARE_ACCOUNT_ID, H = { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` };
+const ACC = process.env.CLOUDFLARE_ACCOUNT_ID, H = { Authorization: `Bearer ${process.env.BACKUP_CF_TOKEN || process.env.CLOUDFLARE_API_TOKEN}` }; // 백업 전용 읽기 토큰(KV 읽기 · D1 읽기)이 있으면 그것을 쓴다
 const ROOT = process.env.BACKUP_DIR || join(homedir(), 'backups');
 const dry = process.argv.includes('--dry-run');
 const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
