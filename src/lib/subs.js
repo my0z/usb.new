@@ -15,7 +15,7 @@ function hide(){try{localStorage.setItem('sub-hide',String(Date.now()))}catch(e)
 b.querySelector('.x').onclick=hide;
 function msg(m){var n=f.querySelector('.m');if(!n){n=d.createElement('b');n.className='m';f.appendChild(n)}n.textContent=m;clearTimeout(msg.t);msg.t=setTimeout(function(){n.remove()},3000)}
 f.onsubmit=function(ev){ev.preventDefault();var t=f.querySelector('button');t.disabled=true;
-fetch(A,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:f.e.value,ok:f.ok.checked,page:location.pathname})}).then(function(r){return r.json()}).then(function(j){if(j.ok){f.innerHTML='<b>✓ 확인 메일을 보냈습니다. 메일의 확인 링크를 눌러야 구독이 확정됩니다</b>';setTimeout(hide,6000)}else{t.disabled=false;msg('다시 시도해 주세요')}}).catch(function(){t.disabled=false;msg('다시 시도해 주세요')})}})();`;
+fetch(A,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:f.e.value,ok:f.ok.checked,page:location.pathname})}).then(function(r){return r.json()}).then(function(j){if(j.ok){f.innerHTML=j.already?'<b>이미 구독 확정된 주소입니다</b>':'<b>✓ 확인 메일을 보냈습니다. 메일의 확인 링크를 눌러야 구독이 확정됩니다</b>';setTimeout(hide,6000)}else{t.disabled=false;msg('다시 시도해 주세요')}}).catch(function(){t.disabled=false;msg('다시 시도해 주세요')})}})();`;
 
 let ready = false;
 const ensure = async (db) => {
@@ -86,6 +86,7 @@ export async function subRoute(request, url, env) {
   const tok = crypto.randomUUID();
   const ins = await env.DB.prepare('INSERT OR IGNORE INTO subs(email,site,page,t,tok,ok,unsub) VALUES(?,?,?,?,?,0,0)').bind(email, site, String(j.page ?? '').slice(0, 200), Date.now(), tok).run();
   // 새로 들어온 주소에만 확인 메일을 보낸다 (더블 옵트인: 받은 사람이 링크를 눌러야 ok=1)
+  let already = false;
   if (ins.meta?.changes) {
     if (!env.EMAIL) return Response.json({ ok: false }, { status: 503, headers: cors });
     try { await sendConfirm(env, email, site, tok); } catch (e) {
@@ -95,13 +96,14 @@ export async function subRoute(request, url, env) {
   }
   else { // 이미 신청한 주소: 아직 확정 전이거나 거부했던 경우에는 확인 메일을 다시 보낸다 (1분에 한 번)
     const row = await env.DB.prepare('SELECT tok, ok, unsub, t FROM subs WHERE email=? AND site=?').bind(email, site).first().catch(() => null);
-    if (row && !(row.ok && !row.unsub) && Date.now() - row.t > 60000 && env.EMAIL) {
+    if (row && row.ok && !row.unsub) already = true;
+    else if (row && Date.now() - row.t > 60000 && env.EMAIL) {
       const nt = row.unsub ? crypto.randomUUID() : row.tok;
       await env.DB.prepare('UPDATE subs SET tok=?, unsub=0, ok=0, t=? WHERE email=? AND site=?').bind(nt, Date.now(), email, site).run().catch(() => {});
       try { await sendConfirm(env, email, site, nt); } catch { return Response.json({ ok: false }, { status: 502, headers: cors }); }
     }
   }
-  return Response.json({ ok: true }, { headers: cors });
+  return Response.json({ ok: true, already }, { headers: cors });
 }
 
 // 관리자: 사이트별 구독자 수와 최근 50명
