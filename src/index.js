@@ -7,7 +7,7 @@ import { statsPage } from './views/stats.js';
 import { bestGroups, bestIndexPage, bestPage, bestUrl } from './views/best.js';
 import { dealsPage } from './views/deals.js';
 import { goPage } from './views/go.js';
-import { mailRoute } from './lib/mail.js';
+import { mailRoute, domainsPage } from './lib/mail.js';
 import { subRoute, subsAdmin, sendDigest } from './lib/subs.js';
 import { boardRoute, recentPosts, countVisit, exStats } from './lib/board.js';
 import { firecrawlCredits } from './lib/firecrawl.js';
@@ -574,6 +574,9 @@ export default {
       if (url.searchParams.get('key') === env.ADMIN_KEY) res.headers.append('set-cookie', `adm=${env.ADMIN_KEY}; Path=/0; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
       return res;
     }
+
+    // 작성 일시: 2026-12-06 16:05 — 관리자: 내 도메인 목록
+    if (url.pathname === '/0/domains') return isAdmin(request, url, env) ? domainsPage() : notFound(url);
 
     // 관리자: 글 생성 요청 지우기 (대기 · 완료 · 실패 상관없이)
     if (request.method === 'POST' && url.pathname === '/0/gen/delete') {

@@ -107,7 +107,7 @@ h3{margin:18px 4px 6px;font-size:12px}
 @media(max-width:480px){section{padding:12px 12px 10px}}
 .tips{margin-top:10px;font-size:13px}.tips summary{cursor:pointer;color:var(--sub);padding:8px 4px}.tips ol{margin:4px 0 0;padding:12px 14px 12px 30px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--sub)}.tips li{margin:0 0 8px}.tips b{color:var(--ink)}
 </style>
-<main><header><h1>메일 <span>보내기</span></h1><a href="/0">‹ 관리자</a></header>
+<main><header><h1>메일 <span>보내기</span></h1><span><a href="/0/domains">🌐 내 도메인</a> · <a href="/0">‹ 관리자</a></span></header>
 ${msg && !ok ? `<p class="toast">${escapeHtml(msg)}</p>` : ''}
 ${ok ? `<div class="pop" id="pop" role="status"><div><i>✓</i><b>${escapeHtml(msg)}</b><small>화면을 누르면 닫힙니다</small></div></div>` : ''}
 <form method="post" action="/0/mail" enctype="multipart/form-data">
@@ -206,7 +206,8 @@ export async function mailRoute(request, url, env) {
       if (r && url.searchParams.has('re')) { const [id, domain] = r.from_addr.split('@'); return view({ id, domain, to: r.to_addr, subject: r.subject, text: r.body ?? '' }, '', 200, await recent(env)); }
       if (r) return detail(r);
     }
-    return view({}, url.searchParams.has('sent') ? '보냈습니다' : '', 200, await recent(env));
+    const d = url.searchParams.get('d');
+    return view(DOMAINS.includes(d) ? { domain: d } : {}, url.searchParams.has('sent') ? '보냈습니다' : '', 200, await recent(env));
   }
   // 다른 사이트나 하위 도메인에서 쿠키를 타고 보내는 요청은 막는다
   if (request.headers.get('origin') !== url.origin) return new Response('Forbidden', { status: 403 });
@@ -235,4 +236,26 @@ export async function mailRoute(request, url, env) {
   await env.DB.prepare('INSERT INTO mails(t,from_addr,to_addr,subject,files,ok,err,body,msgid) VALUES(?,?,?,?,?,?,?,?,?)').bind(Date.now(), from, v.to, v.subject, files.length, err ? 0 : 1, err, (v.text ?? '').slice(0, 100000), msgid).run().catch(() => {});
   if (err) return fail(`발송 실패 ${err}`, 502);
   return new Response(null, { status: 303, headers: { location: '/0/mail?sent=1' } });
+}
+
+// 작성 일시: 2026-12-06 16:05 — 관리자: 내 도메인 목록 /0/domains. vuty.kr 에 사이트를 더하면 여기에도 자동으로 들어온다
+export async function domainsPage() {
+  await loadDomains();
+  const list = [...DOMAINS].sort();
+  const rows = list.map((d) => `<li><a href="https://${escapeHtml(d)}" target="_blank" rel="noopener">${escapeHtml(d)}</a><a class="m" href="/0/mail?d=${encodeURIComponent(d)}">메일</a></li>`).join('');
+  return htmlResponse(
+    `<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>내 도메인</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f8;--card:#fff;--line:#e3e7f0;--ink:#171a24;--sub:#6a7286}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0f17;--card:#161a25;--line:#262c3b;--ink:#eef0f7;--sub:#97a0b5}}
+*{box-sizing:border-box}body{margin:0;padding:14px 12px 40px;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif}
+main{max-width:560px;margin:0 auto}header{display:flex;justify-content:space-between;align-items:center;margin:0 2px 10px}h1{margin:0;font-size:20px}a{color:var(--sub);text-decoration:none}
+ul{list-style:none;margin:0;padding:4px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px}li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}li:last-child{border:0}li a:first-child{color:var(--ink);font-weight:600}.m{font-size:12px}
+p{color:var(--sub);font-size:12px;margin:10px 4px}
+</style>
+<main><header><h1>내 도메인 ${list.length}개</h1><a href="/0">‹ 관리자</a></header>
+<ul>${rows}</ul>
+<p>vuty.kr 에 새 사이트를 등록하면 10분 안에 여기에 자동으로 나타납니다. usb.kr 과 scsi.kr 은 고정입니다.</p></main></html>`,
+    { headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
+  );
 }

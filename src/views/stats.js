@@ -190,6 +190,7 @@ export function statsPage({ canonical, summaries, visits = null, ga = null, gsc 
 
   const body = html`<style>${STYLE}</style>
   <div class="shell adm">
+    <a href="/0/domains" style="display:block;text-align:center;padding:10px;margin-bottom:10px;border-radius:10px;background:#4f46e5;color:#fff;font-weight:700;text-decoration:none">🌐 내 도메인 목록</a>
     <form class="genform" action="https://hosting.kr/domain/search" method="get" target="_blank" rel="noopener" style="grid-template-columns:minmax(0,1fr) auto;margin-bottom:14px">
       <input type="text" name="q" placeholder="새 사이트용 도메인 검색 (예: bebera)" required />
       <button type="submit">hosting.kr 에서 검색</button>
