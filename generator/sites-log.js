@@ -16,7 +16,8 @@ const args = process.argv.slice(2), only = args.includes('--site') ? args[args.i
 const SITES = [
   ['vuty', 'vuty.kr', 'vutykr-data'], ['bodcar', 'bodcar.com', 'bodcar-data'], ['seareal', 'seareal.kr', 'seareal-data'],
   ['zakgong', 'zakgong.com', 'vutykr-data-zakgong'], ['pemily', 'pemily.kr', 'vutykr-data-pemily'], ['bebepong', 'bbping.kr', 'vutykr-data-bebepong'],
-  ['noridong', 'noridong.com', 'vutykr-data-noridong'], ['moban', 'moban.kr', 'vutykr-data-moban']
+  ['noridong', 'noridong.com', 'vutykr-data-noridong'], ['moban', 'moban.kr', 'vutykr-data-moban'],
+  ['mogun', 'mogun.zakgong.com', 'vutykr-data-mogun'], ['mohyo', 'mohyo.zakgong.com', 'vutykr-data-mohyo']
 ];
 
 const H = { Authorization: `Bearer ${TOKEN}` };
