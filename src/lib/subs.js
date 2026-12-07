@@ -3,7 +3,7 @@
 // 다른 사이트는 <script src="https://usb.kr/sub.js" defer></script> 한 줄만 넣으면 된다.
 
 // 구독을 받을 수 있는 사이트. 여기에 없는 곳에서 온 요청은 거절한다
-const SITES = /(^|\.)(usb\.kr|bodcar\.com|vuty\.kr|seareal\.kr|zakgong\.com|scsi\.kr|pemily\.kr|noridong\.com|bbping\.kr|moban\.kr)$/;
+const SITES = /(^|\.)(usb\.kr|bodcar\.com|vuty\.kr|seareal\.kr|zakgong\.com|scsi\.kr|pemily\.kr|noridong\.com|bbping\.kr|moban\.kr|mogun\.kr|mohh\.kr)$/;
 const EMAIL = /^[^\s@<>"']{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,}$/i;
 
 const JS = `(function(){try{if(Date.now()-Number(localStorage.getItem('sub-hide')||0)<43200000)return}catch(e){}
