@@ -21,7 +21,7 @@ const SITES = [
   { key: 'moban', name: 'moban.kr', url: 'https://moban.kr/0', env: 'MOBAN_ADMIN_PASSWORD', shared: true, direct: true }, // 같은 워커라 비밀번호가 다른 사이트와 같다 (2026-12-05 추가)
   { key: 'mogun', name: 'mogun.kr', url: 'https://mogun.kr/0', env: 'MOGUN_ADMIN_PASSWORD', shared: true, direct: true }, // 모두의 건강 (2026-12-08 추가)
   { key: 'mohyo', name: 'mohh.kr', url: 'https://mohh.kr/0', env: 'MOHYO_ADMIN_PASSWORD', shared: true, direct: true }, // 모두의 효도 (2026-12-08 추가)
-  { key: 'mohon', name: 'mohon.zakgong.com', url: 'https://mohon.zakgong.com/0', env: 'MOHON_ADMIN_PASSWORD', shared: true, direct: true }, // 모두의 혼살 (2026-12-09 추가 · 임시 주소)
+  { key: 'mohon', name: 'zonsal.com', url: 'https://zonsal.com/0', env: 'MOHON_ADMIN_PASSWORD', shared: true, direct: true }, // 존살 (2026-12-09 추가 · 임시 주소)
 ];
 
 // 카드를 누르면 가는 주소: 기본은 그 사이트의 /0 로 바로 간다 (direct: false 로 적은 사이트만 이 사이트 안의 중계 경로로 비밀번호 없이 연다)
