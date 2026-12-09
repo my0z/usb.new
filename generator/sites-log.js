@@ -17,7 +17,7 @@ const SITES = [
   ['vuty', 'vuty.kr', 'vutykr-data'], ['bodcar', 'bodcar.com', 'bodcar-data'], ['seareal', 'seareal.kr', 'seareal-data'],
   ['zakgong', 'zakgong.com', 'vutykr-data-zakgong'], ['pemily', 'pemily.kr', 'vutykr-data-pemily'], ['bebepong', 'bbping.kr', 'vutykr-data-bebepong'],
   ['noridong', 'noridong.com', 'vutykr-data-noridong'], ['moban', 'moban.kr', 'vutykr-data-moban'],
-  ['mogun', 'mogun.kr', 'vutykr-data-mogun'], ['mohyo', 'mohh.kr', 'vutykr-data-mohyo']
+  ['mogun', 'mogun.kr', 'vutykr-data-mogun'], ['mohyo', 'mohh.kr', 'vutykr-data-mohyo'], ['mohon', 'mohon.zakgong.com', 'vutykr-data-mohon']
 ];
 
 const H = { Authorization: `Bearer ${TOKEN}` };
