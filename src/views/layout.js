@@ -164,6 +164,7 @@ export function layout({ title, description, canonical, active, body, heroSlot =
     <meta name="twitter:description" content="${description}" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     ${VERIFY.map(([k, v]) => html`<meta name="${k}" content="${v}" />`)}
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2288471568694039" crossorigin="anonymous"></script>
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title="${SITE_NAME}" href="/rss.xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
