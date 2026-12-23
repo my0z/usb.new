@@ -195,10 +195,11 @@ export function statsPage({ canonical, summaries, visits = null, ga = null, gsc 
       <input type="text" name="q" placeholder="새 사이트용 도메인 검색 (예: bebera)" required />
       <button type="submit">hosting.kr 에서 검색</button>
     </form>
-    <form class="genform" action="https://v2.yt1s.biz/en35/" method="get" target="_blank" rel="noopener" onsubmit="try{navigator.clipboard.writeText(this.url.value)}catch(e){}" style="grid-template-columns:minmax(0,1fr) auto;margin-bottom:14px">
-      <input type="url" name="url" placeholder="변환할 영상 주소 붙여넣기 (열릴 때 주소가 복사됩니다)" required />
+    <form class="genform" onsubmit="event.preventDefault();var u=this.url.value.trim();try{navigator.clipboard.writeText(u)}catch(e){}window.open('https://v2.yt1s.biz/en35/#'+encodeURIComponent(u),'_blank')" style="grid-template-columns:minmax(0,1fr) auto;margin-bottom:6px">
+      <input type="url" name="url" placeholder="변환할 영상 주소 붙여넣기" required />
       <button type="submit">yt1s 열기</button>
     </form>
+    <p style="font-size:12px;margin:0 0 14px;opacity:.75">자동 채움: 이 링크를 즐겨찾기 막대로 한 번 끌어다 놓고 yt1s 가 열리면 그 즐겨찾기를 누르세요 → <a href="javascript:(function(){var u=decodeURIComponent(location.hash.slice(1));if(!u){alert('주소가 없습니다');return}sessionStorage.setItem('inputValue',u);location.href='/download'})()" style="font-weight:700">yt1s 채우기</a></p>
     <header class="adm__head">
       <div><p class="eyebrow">운영 · ${new Date().toLocaleString('ko-KR', { ...KST, month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })} KST</p><h1 class="page-title">발행 현황</h1></div>
       <nav class="adm__links">
