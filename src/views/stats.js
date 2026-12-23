@@ -195,6 +195,10 @@ export function statsPage({ canonical, summaries, visits = null, ga = null, gsc 
       <input type="text" name="q" placeholder="새 사이트용 도메인 검색 (예: bebera)" required />
       <button type="submit">hosting.kr 에서 검색</button>
     </form>
+    <form class="genform" action="https://v2.yt1s.biz/en35/" method="get" target="_blank" rel="noopener" onsubmit="try{navigator.clipboard.writeText(this.url.value)}catch(e){}" style="grid-template-columns:minmax(0,1fr) auto;margin-bottom:14px">
+      <input type="url" name="url" placeholder="변환할 영상 주소 붙여넣기 (열릴 때 주소가 복사됩니다)" required />
+      <button type="submit">yt1s 열기</button>
+    </form>
     <header class="adm__head">
       <div><p class="eyebrow">운영 · ${new Date().toLocaleString('ko-KR', { ...KST, month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })} KST</p><h1 class="page-title">발행 현황</h1></div>
       <nav class="adm__links">
