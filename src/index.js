@@ -526,6 +526,9 @@ export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(sendDigest(env).then((l) => console.log(l.join(' | ')))); },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // 옛 호스팅이 맡던 전달 주소: go.scsi.kr 은 usb.kr 로 zeroworker.scsi.kr 은 zeroworkernim.scsi.kr 로 보낸다
+    if (url.hostname === 'go.scsi.kr') return redirect(`https://usb.kr${url.pathname}${url.search}`, 301);
+    if (url.hostname === 'zeroworker.scsi.kr') return redirect(`https://zeroworkernim.scsi.kr${url.pathname}${url.search}`, 301);
     if (url.hostname === 'www.scsi.kr') return redirect(`https://scsi.kr${url.pathname}${url.search}`, 301);
     if (url.hostname === 'ex.scsi.kr' && (request.method === 'GET' || url.pathname.startsWith('/board'))) return serveScsi(env, url, request, ctx);
     if (url.hostname === 'scsi.kr') { // 도메인 이전: 사본에 있는 주소는 여기서 내고 없는 주소와 로그인 같은 요청은 옛 서버로 그대로 넘긴다 (라우트 방식으로 연결했을 때 동작)
