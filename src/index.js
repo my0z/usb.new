@@ -539,6 +539,7 @@ export default {
       // 옛 서버는 해지했으므로 사본에 없는 주소는 첫 화면으로 보낸다 (자기 자신을 다시 부르면 무한 반복된다)
       return request.method === 'GET' || request.method === 'HEAD' ? redirect('https://scsi.kr/', 302) : new Response('Not Found', { status: 404 });
     }
+    if (url.hostname.endsWith('.scsi.kr')) return redirect(`https://scsi.kr${url.pathname}${url.search}`, 302); // 없는 서브도메인은 본 사이트로 보낸다
     setTracking(env);
     if (!cssLoaded && env?.ASSETS) {
       cssLoaded = true; // 실패해도 다시 안 읽는다. 그때는 <link> 로 낸다
