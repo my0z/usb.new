@@ -177,14 +177,14 @@ async function proxyImage(token, nobg, w) {
   if (target.protocol !== 'https:' || !isAllowedImageHost(target.hostname)) {
     return new Response('Invalid image host', { status: 400 });
   }
-  const width = [96, 120, 192, 200, 230, 240, 300, 320, 400, 440, 600].includes(w) ? w : 600;
+  const width = w && w <= 240 ? 240 : 600; // 변환은 크기 조합마다 한 건씩 과금되므로 두 가지 크기로만 만든다
   const image = { width, quality: 80, format: 'webp' };
   if (nobg) image.segment = 'foreground';
   try {
     // 쿠팡 이미지 서버가 봇 UA 나 연속 요청에 가끔 HTML 을 준다 (변환기가 415 로 거절). 브라우저 UA 로 부르고 실패는 캐시하지 않는다.
     // 변환이 두 번 실패하면 변환 없이 원본이라도 낸다. 깨진 그림보다 JPEG 가 낫다.
     const headers = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36', accept: 'image/avif,image/webp,image/*,*/*;q=0.8' };
-    const cache = { cacheTtlByStatus: { '200-299': 604800, '300-599': 0 }, cacheEverything: true };
+    const cache = { cacheTtlByStatus: { '200-299': 2592000, '300-599': 0 }, cacheEverything: true };
     let res = await fetch(target.toString(), { headers, cf: { ...cache, image } });
     const firstErr = res.ok ? '' : `${res.status} ${res.headers.get('cf-resized') ?? ''}`;
     if (!res.ok) res = await fetch(target.toString(), { headers, cf: { ...cache, image } });
