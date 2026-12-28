@@ -149,7 +149,8 @@ async function serveScsi(env, url, request, ctx) {
   for (const cand of [p, p + '.html']) {
     const r = await env.ASSETS.fetch(new Request(`${url.origin}/scsi${cand}`));
     if (r.ok) {
-      const h = new Headers(r.headers); if (staging) h.set('x-robots-tag', 'noindex'); // 시험 주소라 검색에 잡히지 않게 한다
+      const h = new Headers(r.headers); // public/_headers 가 /scsi/* 에 noindex 를 붙여 두므로 (usb.kr/scsi/ 시험 사본용) 본 도메인에서는 지운다
+      if (staging) h.set('x-robots-tag', 'noindex'); else h.delete('x-robots-tag'); // 시험 주소만 검색에 잡히지 않게 한다
       if (cand === '/index.html' || cand === '/') { // 메인 맨 아래에 게시판 최근 글을 끼워 넣는다
         const posts = await recentPosts(env, 5);
         const box = `<div style="max-width:1100px;margin:24px auto;padding:16px 20px;background:#fff;border:1px solid #e3e5e8;border-radius:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.1rem">게시판</b><a href="/board" style="color:#555">더보기 ›</a></div>${posts.length ? posts.map((x) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #eee"><a href="/board/${x.id}" style="color:#222;text-decoration:none">${escapeHtml(x.title)}</a><span style="color:#999;font-size:.85rem">${new Date(Number(x.t) + 9 * 3600e3).toISOString().slice(0, 10)}</span></div>`).join('') : '<p style="color:#999;margin:10px 0 0">아직 글이 없습니다.</p>'}</div>`;
