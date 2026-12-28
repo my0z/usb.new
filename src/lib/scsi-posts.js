@@ -1,6 +1,7 @@
 // scsi.kr 새 글: 옛 그누보드를 대신해 D1 에 글을 저장하고 옛 글 페이지와 같은 틀(public/scsi/_post.tpl)로 그린다.
 // 글쓰기는 관리자만: ADMIN_KEY 로 /write?key=키 를 한 번 열면 쿠키(pk)가 남는다.
 import { escapeHtml as esc } from './html.js';
+import { shopBox } from './scsi-shop.js';
 
 export const BOARDS = { glr: { name: '창작', base: 200 }, youngstoryzero: { name: '뚜벅이영지', base: 100 } };
 const CATS = ['Life', 'It', 'movie'];
@@ -105,7 +106,7 @@ export async function postPage(url, env, ctx, asset, human) {
     LD: JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoObject', name: row.title, description: String(row.body).replace(/\s+/g, ' ').slice(0, 300), thumbnailUrl: [thumb(row.yt)], uploadDate: new Date(Number(row.t)).toISOString(), embedUrl: `https://www.youtube.com/embed/${row.yt}`, url: canon }).replace(/</g, '\\u003c'),
     CAT: esc(row.cat), BODY: esc(row.body).replace(/\r?\n/g, '<BR>'), HITS: String(row.hits + 1), DATE: stamp(row.t), YT: row.yt, CARDS: cards(recent),
   };
-  const out = tpl.replace(/\{\{([A-Z]+)\}\}/g, (_, k) => map[k] ?? '');
+  const out = tpl.replace(/\{\{([A-Z]+)\}\}/g, (_, k) => map[k] ?? '').replace('<div id="ft"', () => shopBox(row.title, row.cat) + '<div id="ft"');
   return new Response(out, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public,max-age=60,s-maxage=300' } });
 }
 

@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /board/write
+Disallow: /shop
+Disallow: /write
 
 Sitemap: https://scsi.kr/sitemap.xml

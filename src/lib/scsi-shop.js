@@ -1,0 +1,69 @@
+// scsi.kr 글 아래의 쿠팡 파트너스 상품 연결과 글 머리말(canonical 등) 보정
+import { escapeHtml as esc } from './html.js';
+import { coupangConfigured, deeplink, searchUrl } from './coupang.js';
+
+// 제목에 이 말이 있으면 이 상품 이름을 보여 준다 (효능이나 치료를 말하지 않는 일반 생활용품만)
+const RULES = [
+  [/로봇|아틀라스|휴머노이드/, ['로봇청소기', '코딩 로봇 장난감', '조립 로봇']],
+  [/AI|인공지능|오픈AI|GPT|챗봇/i, ['노트북 거치대', '무선 마우스', '노트북 파우치']],
+  [/스마트폰|폴드|갤럭시|아이폰|폰/, ['스마트폰 케이스', '강화유리 필름', '무선충전기']],
+  [/메모리|SSD|반도체|램|저장/i, ['외장 SSD', 'USB 메모리', '마이크로SD카드']],
+  [/임팩|드릴|공구|Kress|HPT|전동/i, ['전동드릴', '공구세트', '보호안경']],
+  [/천식|흡입|건강|병원|의료|질환/, ['가습기', '공기청정기', '손소독제']],
+  [/월급|부자|재테크|투자|주식|경제|연금|돈|환율/, ['가계부', '재테크 책', '저금통']],
+  [/자동차|전기차|신차|운전/, ['차량용 휴대폰 거치대', '블랙박스', '차량용 청소기']],
+  [/영화|예고편|넷플릭스|드라마|시리즈/, ['빔프로젝터', '블루투스 스피커', 'HDMI 케이블']],
+  [/우주|과학|로켓|플라즈마|천문/, ['천체망원경', '과학 실험 키트', '별자리 무드등']],
+  [/미디어파사드|축제|윈터|겨울|서울라이트/, ['핫팩', '방한 장갑', '보온 텀블러']],
+];
+const FALLBACK = { It: ['보조배터리', '무선이어폰', '스마트폰 거치대'], movie: ['빔프로젝터', '블루투스 스피커', '팝콘 메이커'], Life: ['보온 텀블러', '핸드크림', '전기장판'] };
+
+export function termsFor(title, cat) {
+  for (const [re, terms] of RULES) if (re.test(title)) return terms;
+  return FALLBACK[cat] ?? FALLBACK.Life;
+}
+
+export function shopBox(title, cat) {
+  const btn = termsFor(title, cat).map((q) => `<a href="/shop?q=${encodeURIComponent(q)}" target="_blank" rel="sponsored nofollow noopener" style="display:inline-block;margin:4px 6px 4px 0;padding:9px 14px;background:#111;color:#fff;border-radius:8px;text-decoration:none;font-size:14px">${esc(q)}</a>`).join('');
+  return `<div id="shopbox" style="max-width:1100px;margin:24px auto;padding:16px 20px;background:#fff;border:1px solid #e3e5e8;border-radius:12px"><b style="font-size:1.05rem">함께 찾아보는 상품</b><div style="margin-top:8px">${btn}</div><p style="margin:8px 0 0;color:#888;font-size:12px">이 링크는 쿠팡 파트너스 활동의 일환으로 이에 따른 일정액의 수수료를 제공받을 수 있습니다. 구매 가격은 달라지지 않습니다. · <a href="/about" style="color:#888">소개</a> · <a href="/privacy" style="color:#888">개인정보처리방침</a></p></div>`;
+}
+
+// /shop?q= : 쿠팡 파트너스 검색 링크로 보낸다 (키워드별 30일 캐시)
+export async function shopRedirect(env, url) {
+  const q = (url.searchParams.get('q') ?? '').trim().slice(0, 60);
+  if (!q) return new Response(null, { status: 302, headers: { location: '/' } });
+  let to = searchUrl(q);
+  if (coupangConfigured(env)) { try { to = await deeplink(env, to); } catch (e) { console.warn(e.message); } }
+  return new Response(null, { status: 302, headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' } });
+}
+
+// 옛 글 페이지(정적 사본)의 머리말 보정: 제자리 주소(canonical)와 제목과 설명과 영상 구조화 정보
+export function fixPostHead(htmlText, url) {
+  const g = (re) => re.exec(htmlText)?.[1]?.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() ?? '';
+  const title = g(/<span class="bo_v_tit">([\s\S]*?)<\/span>/);
+  const cat = g(/<span class="bo_v_cate">([\s\S]*?)<\/span>/) || 'Life';
+  const yt = /youtubeCode\s*=\s*"([A-Za-z0-9_-]{11})"/.exec(htmlText)?.[1];
+  if (!title) return { html: htmlText, title: '', cat };
+  const canon = `https://scsi.kr${url.pathname}`;
+  const d = /(\d\d)-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(htmlText);
+  const up = d ? `20${d[1]}-${d[2]}-${d[3]}T${d[4]}:${d[5]}:00+09:00` : undefined;
+  const desc = esc(title).slice(0, 150);
+  let out = htmlText
+    .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${canon}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)} | scsi.kr">`)
+    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${desc}">`)
+    .replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${canon}">`)
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${desc}">`);
+  if (yt) {
+    out = out.replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="https://i.ytimg.com/vi/${yt}/hqdefault.jpg">`);
+    const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoObject', name: title, description: title, thumbnailUrl: [`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`], ...(up ? { uploadDate: up } : {}), embedUrl: `https://www.youtube.com/embed/${yt}`, url: canon }).replace(/</g, '\\u003c');
+    out = out.replace('</head>', `<script type="application/ld+json">${ld}</script>\n</head>`);
+  }
+  return { html: out, title, cat };
+}
+
+export const PAGES = {
+  '/about': ['소개', '<p>scsi.kr 은 IT와 로봇과 AI와 생활 정보를 다루는 영상 모음 사이트입니다. 유튜브 영상을 소개하고 관련 정보를 정리합니다.</p><p>일부 링크는 쿠팡 파트너스 활동의 일환으로 수수료를 제공받을 수 있습니다. 구매 가격은 달라지지 않습니다.</p><p>문의: nores@scsi.kr</p>'],
+  '/privacy': ['개인정보처리방침', '<p>scsi.kr 은 회원 가입을 받지 않고 이름이나 연락처 같은 개인정보를 직접 수집하지 않습니다.</p><p>방문 수를 세기 위한 집계 정보만 서버에 남기며 개인을 식별하지 않습니다.</p><p>이 사이트는 구글 애드센스 광고를 사용할 수 있습니다. 구글과 제3자 광고 업체는 쿠키를 사용해 방문자의 이전 방문 기록에 따라 광고를 보여 줄 수 있습니다. 방문자는 구글 광고 설정에서 맞춤 광고를 끌 수 있습니다.</p><p>일부 링크는 쿠팡 파트너스 활동의 일환으로 수수료를 제공받을 수 있습니다.</p><p>영상은 유튜브에서 퍼 온 것이며 저작권은 각 영상 제작자에게 있습니다. 삭제를 원하시면 nores@scsi.kr 로 알려 주세요.</p><p>문의: nores@scsi.kr</p>'],
+};
+export const pageHtml = (title, body) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} | scsi.kr</title><style>body{margin:0;background:#f6f7f9;color:#222;font:16px/1.8 'Noto Sans KR',system-ui,sans-serif}.w{max-width:720px;margin:0 auto;padding:24px 16px 60px}a{color:#06c}</style></head><body><div class="w"><h1>${esc(title)}</h1>${body}<p><a href="/">첫 화면으로</a></p></div></body></html>`;

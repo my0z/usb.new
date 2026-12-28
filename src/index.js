@@ -1,5 +1,6 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
+import { shopBox, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
 import { postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill } from './lib/scsi-posts.js';
 import { homePage } from './views/home.js';
 import { postPage } from './views/post.js';
@@ -131,6 +132,9 @@ async function serveScsi(env, url, request, ctx) {
   if (human && isPage) countVisit(env, ctx);
   const br = await boardRoute(request, url, env);
   if (br) return br;
+  if (url.pathname === '/shop') return shopRedirect(env, url); // 쿠팡 파트너스 검색 링크
+  const sp = PAGES[url.pathname.replace(/\/+$/, '')];
+  if (sp) return new Response(pageHtml(sp[0], sp[1]), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public,max-age=3600' } });
   const pa = await postsAdmin(request, url, env); // /write : 새 글 쓰기 (관리자만)
   if (pa) return pa;
   const lk = /^\/glr(\d+)lk$/.exec(url.pathname); // 옛 사이트의 외부 링크 이동 주소
@@ -151,7 +155,15 @@ async function serveScsi(env, url, request, ctx) {
         return new Response(text, { status: 200, headers: h });
       }
       if (cand === '/sitemap.xml') { h.delete('content-length'); h.delete('etag'); h.set('cache-control', 'public,max-age=300'); return new Response(await injectSitemap(await r.text(), env), { status: 200, headers: h }); }
-      if ((h.get('content-type') ?? '').includes('text/html')) { h.delete('content-length'); h.delete('etag'); return new Response(withSub(await r.text()), { status: 200, headers: h }); }
+      if ((h.get('content-type') ?? '').includes('text/html')) {
+        h.delete('content-length'); h.delete('etag');
+        let text = await r.text();
+        if (/^\/(glr|youngstoryzero)\d+$/.test(p) && !staging) { // 옛 글: 머리말을 보정하고 쿠팡 상품 연결을 끼워 넣는다
+          const fx = fixPostHead(text, url); text = fx.html;
+          if (fx.title) text = text.replace('<div id="ft"', () => shopBox(fx.title, fx.cat) + '<div id="ft"');
+        }
+        return new Response(withSub(text), { status: 200, headers: h });
+      }
       return new Response(r.body, { status: 200, headers: h });
     }
   }
