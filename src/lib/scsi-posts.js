@@ -2,6 +2,7 @@
 // 글쓰기는 관리자만: ADMIN_KEY 로 /write?key=키 를 한 번 열면 쿠키(pk)가 남는다.
 import { escapeHtml as esc } from './html.js';
 import { shopBox } from './scsi-shop.js';
+import { liveCount } from './scsi-visits.js';
 
 export const BOARDS = { glr: { name: '창작', base: 200 }, youngstoryzero: { name: '뚜벅이영지', base: 100 } };
 const CATS = ['Life', 'It', 'movie'];
@@ -107,7 +108,7 @@ export async function postPage(url, env, ctx, asset, human) {
     CAT: esc(row.cat), BODY: esc(row.body).replace(/\r?\n/g, '<BR>'), HITS: String(row.hits + 1), DATE: stamp(row.t), YT: row.yt, CARDS: cards(recent),
   };
   const out = tpl.replace(/\{\{([A-Z]+)\}\}/g, (_, k) => map[k] ?? '').replace('<div id="ft"', () => shopBox(row.title, row.cat) + '<div id="ft"');
-  return new Response(out, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public,max-age=60,s-maxage=300' } });
+  return new Response(await liveCount(out, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public,max-age=60,s-maxage=300' } });
 }
 
 // glr번호lk / youngstoryzero번호lk 이동 대상

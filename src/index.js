@@ -1,5 +1,6 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
+import { countScsi, liveCount } from './lib/scsi-visits.js';
 import { shopBox, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
 import { postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill } from './lib/scsi-posts.js';
 import { homePage } from './views/home.js';
@@ -130,6 +131,8 @@ async function serveScsi(env, url, request, ctx) {
   const human = request.method === 'GET' && !BOT_UA.test(request.headers.get('user-agent') ?? '') && request.cf?.botManagement?.verifiedBot !== true;
   const isPage = url.pathname === '/' || url.pathname === '/index.html' || /^\/board(\/\d+)?\/?$/.test(url.pathname);
   if (human && isPage) countVisit(env, ctx);
+  const isPost = /^\/(glr|youngstoryzero)\d+$/.test(url.pathname);
+  if (human && !staging && (isPage || isPost)) countScsi(env, ctx); // 맨 아래 방문자 수
   const br = await boardRoute(request, url, env);
   if (br) return br;
   if (url.pathname === '/shop') return shopRedirect(env, url); // 쿠팡 파트너스 검색 링크
@@ -150,7 +153,7 @@ async function serveScsi(env, url, request, ctx) {
       if (cand === '/index.html' || cand === '/') { // 메인 맨 아래에 게시판 최근 글을 끼워 넣는다
         const posts = await recentPosts(env, 5);
         const box = `<div style="max-width:1100px;margin:24px auto;padding:16px 20px;background:#fff;border:1px solid #e3e5e8;border-radius:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.1rem">게시판</b><a href="/board" style="color:#555">더보기 ›</a></div>${posts.length ? posts.map((x) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #eee"><a href="/board/${x.id}" style="color:#222;text-decoration:none">${escapeHtml(x.title)}</a><span style="color:#999;font-size:.85rem">${new Date(Number(x.t) + 9 * 3600e3).toISOString().slice(0, 10)}</span></div>`).join('') : '<p style="color:#999;margin:10px 0 0">아직 글이 없습니다.</p>'}</div>`;
-        const text = withSub(await injectHome((await r.text()).replace('<div id="ft"', box + '<div id="ft"'), env));
+        const text = withSub(await liveCount(await injectHome((await r.text()).replace('<div id="ft"', box + '<div id="ft"'), env), env));
         h.delete('content-length');
         return new Response(text, { status: 200, headers: h });
       }
@@ -162,7 +165,7 @@ async function serveScsi(env, url, request, ctx) {
           const fx = fixPostHead(text, url); text = fx.html;
           if (fx.title) text = text.replace('<div id="ft"', () => shopBox(fx.title, fx.cat) + '<div id="ft"');
         }
-        return new Response(withSub(text), { status: 200, headers: h });
+        return new Response(withSub(await liveCount(text, env)), { status: 200, headers: h });
       }
       return new Response(r.body, { status: 200, headers: h });
     }
