@@ -85,6 +85,13 @@ async function productFromPhoto(env, file) {
 /** 검색어가 발행할 만한 제품 종류인지 판단해 D1 에 넣는다. 검색 응답 뒤에 waitUntil 로 돈다. */
 async function judgeKeyword(env, store, q) {
   if (!env?.AI || q.length < 2 || q.length > 30 || /[<>{}\[\]"'`$]/.test(q) || (await store.hasKeyword(q))) return;
+  // 하루 호출 상한 (기본 30번): AI 사용료를 최소로 묶는다 상한은 환경변수 JUDGE_DAILY 로 바꾼다
+  const cap = Number(env.JUDGE_DAILY ?? 30), capKey = new Request(`https://judge-cap.invalid/${new Date().toISOString().slice(0, 10)}`);
+  try {
+    const hit = await caches.default.match(capKey), used = hit ? Number(await hit.text()) : 0;
+    if (used >= cap) return;
+    await caches.default.put(capKey, new Response(String(used + 1), { headers: { 'cache-control': 'max-age=86400' } }));
+  } catch {}
   const r = await env.AI.run(env.JUDGE_MODEL || '@cf/meta/llama-3.1-8b-instruct', {
     messages: [
       { role: 'system', content: '전자기기·가전 리뷰 사이트의 편집자다. 검색어가 "리뷰 글로 쓸 만한 전자기기나 가전 제품 종류" 인지 판단한다. 사람 이름 · 브랜드만 있는 것 · 성인 · 의약품 · 식품 · 의류 · 모호한 단어는 아니오. JSON 하나만 출력: {"ok":true|false,"keyword":"분류 키워드 (예: 보조배터리 · 공백 없이)","t":"글이 노릴 검색어 (예: 맥세이프 보조배터리 추천)"}' },
@@ -417,7 +424,7 @@ async function route(url, env, request, ctx) {
     // 검색창은 쿠팡 파트너스 검색으로 보낸다. 키워드마다 딥링크를 만들어 30일 캐시하고 클릭은 search 로 센다. 키가 없으면 사이트 안 검색
     if (q && coupangConfigured(env)) {
       const link = await deeplink(env, searchUrl(q)).catch((e) => (console.warn(e.message), searchUrl(q)));
-      if (ctx) ctx.waitUntil(Promise.all([store.recordClick('search'), judgeKeyword(env, store, q).catch((e) => console.warn(`검색어 판단 실패: ${e.message}`))]));
+      if (ctx) ctx.waitUntil(Promise.all([store.recordClick('search'), (BOT_UA.test(request.headers.get('user-agent') ?? '') ? Promise.resolve() : judgeKeyword(env, store, q)).catch((e) => console.warn(`검색어 판단 실패: ${e.message}`))]));
       return new Response(null, { status: 302, headers: { location: link, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
     }
     const items = searchSummaries(await store.summaries(), q).slice(0, 60);
