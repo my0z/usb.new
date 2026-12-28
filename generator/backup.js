@@ -1,5 +1,6 @@
 /**
- * 매일 사이트 데이터를 VM 디스크에 백업한다 (KV 전부 + D1 표 · 방문 기록 hits 는 크기가 커서 최근 30일만).
+ * 작업: 2026-12-29 05:53 (KST) · 배너와 숏폼의 영상과 그림은 백업에서 뺀다 (크고 다시 만들 수 있고 글자로 저장하면 깨진다)
+ * 매일 사이트 데이터를 VM 디스크에 백업한다 (KV 의 글과 상품과 목록 + D1 표 · 방문 기록 hits 는 크기가 커서 최근 30일만).
  * 위치 ~/backups/날짜/ 에 gzip 으로 쌓고 14일이 지난 폴더는 지운다. 읽기만 하고 Cloudflare 에는 아무것도 쓰지 않는다.
  * 사용법: node generator/backup.js [--dry-run]
  */
@@ -20,9 +21,10 @@ const get = async u => { const r = await fetch(API + u, { headers: H, signal: Ab
 const save = (name, text) => { if (!dry) writeFileSync(join(dir, name + '.gz'), gzipSync(text)); };
 const ok = [], bad = [];
 
+const MEDIA = /^(live:(img|vid)|shorts:vid):/; // 배너와 숏폼 파일 (목록인 live:index 와 shorts:index 는 백업한다)
 async function kvDump(ns) {
   const keys = []; let cursor = '';
-  do { const j = await (await get(`/accounts/${ACC}/storage/kv/namespaces/${ns.id}/keys?limit=1000${cursor ? '&cursor=' + cursor : ''}`)).json(); keys.push(...j.result.map(k => k.name)); cursor = j.result_info && j.result_info.cursor || ''; } while (cursor);
+  do { const j = await (await get(`/accounts/${ACC}/storage/kv/namespaces/${ns.id}/keys?limit=1000${cursor ? '&cursor=' + cursor : ''}`)).json(); keys.push(...j.result.map(k => k.name).filter(k => !MEDIA.test(k))); cursor = j.result_info && j.result_info.cursor || ''; } while (cursor);
   const out = {};
   for (let i = 0; i < keys.length; i += 100) { // 100개씩 한 번에 받는다 (글이 많은 저장소도 빠르다)
     const part = keys.slice(i, i + 100);
