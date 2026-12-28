@@ -119,7 +119,8 @@ function isAdmin(request, url, env) {
 }
 
 // 메일 구독 띠 한 줄 (scsi.kr 사본은 usb.kr 의 /sub.js 를 절대 주소로 불러온다)
-const withSub = (html) => (html.includes('/sub.js') ? html : html.replace('</body>', () => '<script src="https://usb.kr/sub.js" defer></script></body>'));
+const SCSI_SUB = false; // 구독 입력칸을 scsi.kr 에서 일단 숨긴다 (다시 켜려면 true)
+const withSub = (html) => (!SCSI_SUB || html.includes('/sub.js') ? html : html.replace('</body>', () => '<script src="https://usb.kr/sub.js" defer></script></body>'));
 
 // scsi.kr 정적 사본: public/scsi/ 의 파일을 그대로 낸다 (도메인을 이 워커에 연결하기 전에는 usb.kr/scsi/ 로 미리 본다)
 async function serveScsi(env, url, request, ctx) {
