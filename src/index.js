@@ -1,3 +1,4 @@
+import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
 import { homePage } from './views/home.js';
 import { postPage } from './views/post.js';
@@ -128,6 +129,8 @@ async function serveScsi(env, url, request, ctx) {
   if (human && isPage) countVisit(env, ctx);
   const br = await boardRoute(request, url, env);
   if (br) return br;
+  const lk = /^\/glr(\d+)lk$/.exec(url.pathname); // 옛 사이트의 외부 링크 이동 주소
+  if (lk && SCSI_LK[lk[1]]) return redirect(SCSI_LK[lk[1]], 302);
   let p = decodeURIComponent(url.pathname);
   if (p.endsWith('/')) p += 'index.html';
   for (const cand of [p, p + '.html']) {
