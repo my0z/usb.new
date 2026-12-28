@@ -40,13 +40,17 @@ const page = (inner) => `<!doctype html><html lang="ko"><head><meta charset="utf
 // 글쓰기와 지우기 (관리자만)
 export async function postsAdmin(request, url, env) {
   const p = url.pathname.replace(/\/+$/, '');
-  if (p !== '/write' && p !== '/write/delete') return null;
+  if (p !== '/write' && p !== '/write/delete' && p !== '/write/fill') return null;
   if (!env?.DB) return html(page('<h1>글쓰기</h1><p>저장소가 연결되지 않았습니다.</p>'), 503);
   if (!isAdmin(request, url, env)) return html(page('<h1>글쓰기</h1><p>관리자만 쓸 수 있습니다.</p>'), 403);
   await ensure(env.DB);
   const cookie = url.searchParams.get('key') ? { 'set-cookie': `pk=${env.ADMIN_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` } : {};
   const done = (res) => { for (const [k, v] of Object.entries(cookie)) res.headers.set(k, v); return res; };
 
+  if (p === '/write/fill' && request.method === 'POST') {
+    const msg = await autoFill(env);
+    return html(page(`<h1>자동 채우기</h1><pre style="white-space:pre-wrap">${esc(msg)}</pre><p><a href="/write">돌아가기</a></p>`));
+  }
   if (p === '/write/delete' && request.method === 'POST') {
     const id = Number((await request.formData()).get('id'));
     if (id) await env.DB.prepare('DELETE FROM scsi_posts WHERE id=?').bind(id).run();
@@ -78,7 +82,7 @@ export async function postsAdmin(request, url, env) {
   const rows = (await env.DB.prepare('SELECT id,board,n,title,t FROM scsi_posts ORDER BY t DESC LIMIT 60').all()).results ?? [];
   const list = rows.length ? rows.map((r) => `<div class="row"><a href="/${r.board}${r.n}">${esc(r.title)} <span class="muted">${r.board}${r.n} · ${r.t > Date.now() ? '예약 ' : ''}${stamp(r.t)}</span></a><form method="post" action="/write/delete" onsubmit="return confirm('지울까요?')"><input type="hidden" name="id" value="${r.id}"><button>삭제</button></form></div>`).join('') : '<p class="muted">아직 새 글이 없습니다.</p>';
   const opts = Object.entries(BOARDS).map(([k, v]) => `<option value="${k}">${esc(v.name)} (${k})</option>`).join('');
-  return done(html(page(`<h1>글쓰기</h1><form method="post" action="/write"><label>게시판</label><select name="board">${opts}</select><label>분류</label><select name="cat">${CATS.map((c) => `<option>${c}</option>`).join('')}</select><label>유튜브 주소 (한 줄에 하나 · 한 번에 20개까지)</label><textarea name="urls" placeholder="https://youtu.be/..." required style="min-height:140px"></textarea><label>하루에 공개할 개수 (비우면 모두 바로 공개 · 4면 6시간마다 하나)</label><input name="per_day" type="number" min="0" max="48" placeholder="0"><label>제목 (주소가 하나일 때만 · 비우면 유튜브 제목)</label><input name="title" maxlength="150"><label>본문 (주소가 하나일 때만 · 비우면 제목)</label><textarea name="body"></textarea><button>올리기</button></form><h1 style="margin-top:36px">최근 글</h1>${list}`)));
+  return done(html(page(`<h1>글쓰기</h1><form method="post" action="/write"><label>게시판</label><select name="board">${opts}</select><label>분류</label><select name="cat">${CATS.map((c) => `<option>${c}</option>`).join('')}</select><label>유튜브 주소 (한 줄에 하나 · 한 번에 20개까지)</label><textarea name="urls" placeholder="https://youtu.be/..." required style="min-height:140px"></textarea><label>하루에 공개할 개수 (비우면 모두 바로 공개 · 4면 6시간마다 하나)</label><input name="per_day" type="number" min="0" max="48" placeholder="0"><label>제목 (주소가 하나일 때만 · 비우면 유튜브 제목)</label><input name="title" maxlength="150"><label>본문 (주소가 하나일 때만 · 비우면 제목)</label><textarea name="body"></textarea><button>올리기</button></form><form method="post" action="/write/fill" style="margin-top:14px"><button style="background:#06c">지금 자동 채우기 (하루 한 번)</button></form><h1 style="margin-top:36px">최근 글</h1>${list}`)));
 }
 
 const cards = (rows) => rows.map((r) => `  <a href="${r.board}${r.n}" class="post_card">\n    <img src="https://img.youtube.com/vi/${r.yt}/hqdefault.jpg" alt="${esc(r.title)}">\n    <div class="title">${esc(r.title)}</div>\n    <div class="date">${stampShort(r.t)}</div>\n  </a>\n`).join('');
@@ -133,4 +137,41 @@ export async function injectSitemap(xml, env) {
     const rows = (await env.DB.prepare('SELECT board,n FROM scsi_posts WHERE t<=? ORDER BY t DESC LIMIT 500').bind(Date.now()).all()).results ?? [];
     return xml.replace('</urlset>', rows.map((r) => `<url><loc>https://scsi.kr/${r.board}${r.n}</loc></url>\n`).join('') + '</urlset>');
   } catch { return xml; }
+}
+
+// ── 자동 채우기: 유튜브 공식 검색(YouTube Data API v3)으로 주제별 인기 영상을 골라 하루 몇 개씩 예약 공개한다
+// 필요: 워커 비밀값 YT_API_KEY (없으면 아무것도 하지 않는다). 하루 검색 3번 = 300 단위 (무료 하루 10000 단위)
+// 선택: AUTO_PER_DAY (기본 3) AUTO_TOPICS (쉼표로 구분 · 기본은 아래 목록) AUTO_BOARD (기본 glr)
+const TOPICS = [['AI 신기술 소식', 'It'], ['로봇 신제품', 'It'], ['스마트폰 신제품 리뷰', 'It'], ['재테크 투자 경제', 'Life'], ['건강 생활 정보', 'Life'], ['자동차 신차', 'It'], ['영화 예고편', 'movie'], ['우주 과학', 'It']];
+const deent = (t) => String(t).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+
+export async function autoFill(env) {
+  if (!env?.DB || !env.YT_API_KEY) return '키 없음 (YT_API_KEY 를 워커 비밀값으로 넣어야 합니다)';
+  await ensure(env.DB);
+  const perDay = Math.max(1, Math.min(12, Number(env.AUTO_PER_DAY) || 3));
+  const board = BOARDS[env.AUTO_BOARD] ? env.AUTO_BOARD : 'glr', cfg = BOARDS[board];
+  const topics = env.AUTO_TOPICS ? String(env.AUTO_TOPICS).split(',').map((q) => [q.trim(), 'Life']).filter((x) => x[0]) : TOPICS;
+  // 오늘 이미 자동으로 올렸으면 건너뛴다 (하루 한 번)
+  const since = Date.now() - 20 * 3600e3;
+  if ((await env.DB.prepare('SELECT COUNT(*) n FROM scsi_posts WHERE t>=? AND body LIKE ?').bind(since, '%\u200b').first())?.n > 0) return '오늘 이미 채웠습니다';
+  const day = Math.floor(Date.now() / 864e5);
+  const gap = Math.round(864e5 / perDay);
+  let n = ((await env.DB.prepare('SELECT MAX(n) m FROM scsi_posts WHERE board=?').bind(board).first())?.m ?? cfg.base - 1), made = 0, log = [];
+  for (let k = 0; k < topics.length && made < perDay; k++) {
+    const [q, cat] = topics[(day * perDay + k) % topics.length];
+    const u = new URL('https://www.googleapis.com/youtube/v3/search');
+    u.search = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', safeSearch: 'strict', regionCode: 'KR', relevanceLanguage: 'ko', order: 'viewCount', maxResults: '15', publishedAfter: new Date(Date.now() - 14 * 864e5).toISOString(), q, key: env.YT_API_KEY }).toString();
+    const r = await fetch(u);
+    if (!r.ok) { log.push(`${q}: ${r.status}`); continue; }
+    for (const it of (await r.json()).items ?? []) {
+      const yt = it.id?.videoId, title = deent(it.snippet?.title ?? '').trim().slice(0, 150);
+      if (!yt || !title || it.snippet?.liveBroadcastContent !== 'none') continue;
+      if (await env.DB.prepare('SELECT 1 x FROM scsi_posts WHERE yt=?').bind(yt).first()) continue;
+      n += 1;
+      // 본문 끝의 보이지 않는 글자(zero-width space)는 자동으로 올린 글 표시다
+      await env.DB.prepare('INSERT INTO scsi_posts(board,n,cat,title,yt,url,body,hits,t) VALUES(?,?,?,?,?,?,?,?,?)').bind(board, n, cat, title, yt, `https://youtu.be/${yt}`, `${title}\u200b`, 0, Date.now() + made * gap).run();
+      log.push(`${board}${n} ${title}`); made += 1; break;
+    }
+  }
+  return `${made}개 추가\n${log.join('\n')}`;
 }

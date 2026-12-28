@@ -1,6 +1,6 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
-import { postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap } from './lib/scsi-posts.js';
+import { postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill } from './lib/scsi-posts.js';
 import { homePage } from './views/home.js';
 import { postPage } from './views/post.js';
 import { listPage, categoriesPage } from './views/list.js';
@@ -536,7 +536,7 @@ const maskIp = (ip) => { // 셋째 자리를 별표로 가린 값만 쓴다
 
 export default {
   // 매일 10시(한국) 가격 내림 소식 메일
-  async scheduled(event, env, ctx) { ctx.waitUntil(sendDigest(env).then((l) => console.log(l.join(' | ')))); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(sendDigest(env).then((l) => console.log(l.join(' | ')))); ctx.waitUntil(autoFill(env).then((m) => console.log('scsi 자동 채우기:', m)).catch((e) => console.log('scsi 자동 채우기 오류', e.message))); },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // 옛 호스팅이 맡던 전달 주소: go.scsi.kr 은 usb.kr 로 보낸다 (zeroworker.scsi.kr 은 블로그가 직접 쓴다)
