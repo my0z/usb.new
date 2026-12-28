@@ -26,8 +26,7 @@
     { "pattern": "ex.scsi.kr", "custom_domain": true },
     { "pattern": "scsi.kr", "custom_domain": true },
     { "pattern": "www.scsi.kr", "custom_domain": true },
-    { "pattern": "go.scsi.kr", "custom_domain": true },
-    { "pattern": "zeroworker.scsi.kr", "custom_domain": true }
+    { "pattern": "go.scsi.kr", "custom_domain": true }
   ],
   "vars": {
     "SITE_NAME": "USB.KR",
