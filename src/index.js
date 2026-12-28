@@ -536,7 +536,8 @@ export default {
     if (url.hostname === 'ex.scsi.kr' && (request.method === 'GET' || url.pathname.startsWith('/board'))) return serveScsi(env, url, request, ctx);
     if (url.hostname === 'scsi.kr') { // 도메인 이전: 사본에 있는 주소는 여기서 내고 없는 주소와 로그인 같은 요청은 옛 서버로 그대로 넘긴다 (라우트 방식으로 연결했을 때 동작)
       if (request.method === 'GET' || request.method === 'HEAD' || url.pathname.startsWith('/board')) { const r = await serveScsi(env, url, request, ctx); if (r) return r; }
-      return fetch(request);
+      // 옛 서버는 해지했으므로 사본에 없는 주소는 첫 화면으로 보낸다 (자기 자신을 다시 부르면 무한 반복된다)
+      return request.method === 'GET' || request.method === 'HEAD' ? redirect('https://scsi.kr/', 302) : new Response('Not Found', { status: 404 });
     }
     setTracking(env);
     if (!cssLoaded && env?.ASSETS) {

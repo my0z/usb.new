@@ -22,8 +22,12 @@
     { "pattern": "domain.usb.kr/*", "zone_name": "usb.kr" },
     { "pattern": "www.usb.kr/*", "zone_name": "usb.kr" },
     { "pattern": "n.usb.kr/*", "zone_name": "usb.kr" },
-    // scsi.kr 이전 시험용 주소. 완전히 옮긴 뒤에 scsi.kr 자체를 연결한다
-    { "pattern": "ex.scsi.kr", "custom_domain": true }
+    // scsi.kr 이전 시험용 주소와 본 도메인 (옛 호스팅은 해지 예정)
+    { "pattern": "ex.scsi.kr", "custom_domain": true },
+    { "pattern": "scsi.kr", "custom_domain": true },
+    { "pattern": "www.scsi.kr", "custom_domain": true },
+    { "pattern": "go.scsi.kr", "custom_domain": true },
+    { "pattern": "zeroworker.scsi.kr", "custom_domain": true }
   ],
   "vars": {
     "SITE_NAME": "USB.KR",
