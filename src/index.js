@@ -1,5 +1,6 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
+import { postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap } from './lib/scsi-posts.js';
 import { homePage } from './views/home.js';
 import { postPage } from './views/post.js';
 import { listPage, categoriesPage } from './views/list.js';
@@ -130,8 +131,12 @@ async function serveScsi(env, url, request, ctx) {
   if (human && isPage) countVisit(env, ctx);
   const br = await boardRoute(request, url, env);
   if (br) return br;
+  const pa = await postsAdmin(request, url, env); // /write : 새 글 쓰기 (관리자만)
+  if (pa) return pa;
   const lk = /^\/glr(\d+)lk$/.exec(url.pathname); // 옛 사이트의 외부 링크 이동 주소
   if (lk && SCSI_LK[lk[1]]) return redirect(SCSI_LK[lk[1]], 302);
+  const nlk = /^\/(glr|youngstoryzero)(\d+)lk$/.exec(url.pathname); // 새 글의 외부 링크 이동
+  if (nlk) { const to = await postLink(nlk[1], Number(nlk[2]), env); if (to) return redirect(to, 302); }
   let p = decodeURIComponent(url.pathname);
   if (p.endsWith('/')) p += 'index.html';
   for (const cand of [p, p + '.html']) {
@@ -141,14 +146,18 @@ async function serveScsi(env, url, request, ctx) {
       if (cand === '/index.html' || cand === '/') { // 메인 맨 아래에 게시판 최근 글을 끼워 넣는다
         const posts = await recentPosts(env, 5);
         const box = `<div style="max-width:1100px;margin:24px auto;padding:16px 20px;background:#fff;border:1px solid #e3e5e8;border-radius:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.1rem">게시판</b><a href="/board" style="color:#555">더보기 ›</a></div>${posts.length ? posts.map((x) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #eee"><a href="/board/${x.id}" style="color:#222;text-decoration:none">${escapeHtml(x.title)}</a><span style="color:#999;font-size:.85rem">${new Date(Number(x.t) + 9 * 3600e3).toISOString().slice(0, 10)}</span></div>`).join('') : '<p style="color:#999;margin:10px 0 0">아직 글이 없습니다.</p>'}</div>`;
-        const text = withSub((await r.text()).replace('<div id="ft"', box + '<div id="ft"'));
+        const text = withSub(await injectHome((await r.text()).replace('<div id="ft"', box + '<div id="ft"'), env));
         h.delete('content-length');
         return new Response(text, { status: 200, headers: h });
       }
+      if (cand === '/sitemap.xml') { h.delete('content-length'); h.delete('etag'); h.set('cache-control', 'public,max-age=300'); return new Response(await injectSitemap(await r.text(), env), { status: 200, headers: h }); }
       if ((h.get('content-type') ?? '').includes('text/html')) { h.delete('content-length'); h.delete('etag'); return new Response(withSub(await r.text()), { status: 200, headers: h }); }
       return new Response(r.body, { status: 200, headers: h });
     }
   }
+  const asset = async (path) => { const r = await env.ASSETS.fetch(new Request(`${url.origin}${path}`)); return r.ok ? r.text() : null; };
+  const np = request.method === 'GET' ? await scsiPostPage(url, env, ctx, asset, human) : null; // 새 글 (D1)
+  if (np) return np;
   return staging ? new Response('Not Found', { status: 404 }) : null; // 본 도메인에서는 사본에 없는 주소를 옛 서버에 그대로 넘긴다
 }
 

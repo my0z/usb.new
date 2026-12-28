@@ -1,0 +1,126 @@
+// scsi.kr 새 글: 옛 그누보드를 대신해 D1 에 글을 저장하고 옛 글 페이지와 같은 틀(public/scsi/_post.tpl)로 그린다.
+// 글쓰기는 관리자만: ADMIN_KEY 로 /write?key=키 를 한 번 열면 쿠키(pk)가 남는다.
+import { escapeHtml as esc } from './html.js';
+
+export const BOARDS = { glr: { name: '창작', base: 200 }, youngstoryzero: { name: '뚜벅이영지', base: 100 } };
+const CATS = ['Life', 'It', 'movie'];
+const YT = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/;
+
+async function ensure(db) {
+  await db.prepare('CREATE TABLE IF NOT EXISTS scsi_posts(id INTEGER PRIMARY KEY AUTOINCREMENT, board TEXT NOT NULL, n INTEGER NOT NULL, cat TEXT, title TEXT NOT NULL, yt TEXT NOT NULL, url TEXT, body TEXT, hits INTEGER DEFAULT 0, t INTEGER NOT NULL)').run();
+  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS scsi_posts_bn ON scsi_posts(board,n)').run();
+}
+const kst = (t) => new Date(Number(t) + 9 * 3600e3).toISOString();
+const stamp = (t) => { const s = kst(t); return `${s.slice(2, 10)} ${s.slice(11, 16)}`; };
+const stampShort = (t) => kst(t).slice(2, 10).replace(/-/g, '.');
+const thumb = (yt) => `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`;
+const html = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+
+function isAdmin(request, url, env) {
+  const key = env?.ADMIN_KEY;
+  if (!key) return false;
+  return url.searchParams.get('key') === key || (request.headers.get('cookie') ?? '').split(/;\s*/).includes(`pk=${key}`);
+}
+
+async function oembedTitle(yt) {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + yt)}`);
+    if (!r.ok) return '';
+    return String((await r.json()).title ?? '').trim();
+  } catch { return ''; }
+}
+
+export async function latestPosts(env, n = 6) {
+  if (!env?.DB) return [];
+  try { await ensure(env.DB); return (await env.DB.prepare('SELECT board,n,cat,title,yt,hits,t FROM scsi_posts ORDER BY t DESC LIMIT ?').bind(n).all()).results ?? []; } catch { return []; }
+}
+
+const page = (inner) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>글쓰기 | scsi.kr</title><style>body{margin:0;background:#f6f7f9;color:#222;font:16px/1.7 'Noto Sans KR',system-ui,sans-serif}.w{max-width:720px;margin:0 auto;padding:20px 16px 60px}h1{font-size:1.3rem}label{display:block;margin:14px 0 4px;font-weight:700}input,select,textarea{width:100%;box-sizing:border-box;padding:11px;border:1px solid #ccc;border-radius:8px;font:inherit;background:#fff}textarea{min-height:120px}button{margin-top:16px;background:#111;color:#fff;border:0;border-radius:8px;padding:12px 22px;font:inherit;cursor:pointer}.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #e3e5e8;align-items:center}.row a{color:#222;text-decoration:none}.row form{margin:0}.row button{margin:0;padding:6px 12px;background:#b00}.muted{color:#888;font-size:.9rem}</style></head><body><div class="w">${inner}</div></body></html>`;
+
+// 글쓰기와 지우기 (관리자만)
+export async function postsAdmin(request, url, env) {
+  const p = url.pathname.replace(/\/+$/, '');
+  if (p !== '/write' && p !== '/write/delete') return null;
+  if (!env?.DB) return html(page('<h1>글쓰기</h1><p>저장소가 연결되지 않았습니다.</p>'), 503);
+  if (!isAdmin(request, url, env)) return html(page('<h1>글쓰기</h1><p>관리자만 쓸 수 있습니다.</p>'), 403);
+  await ensure(env.DB);
+  const cookie = url.searchParams.get('key') ? { 'set-cookie': `pk=${env.ADMIN_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` } : {};
+  const done = (res) => { for (const [k, v] of Object.entries(cookie)) res.headers.set(k, v); return res; };
+
+  if (p === '/write/delete' && request.method === 'POST') {
+    const id = Number((await request.formData()).get('id'));
+    if (id) await env.DB.prepare('DELETE FROM scsi_posts WHERE id=?').bind(id).run();
+    return Response.redirect(`${url.origin}/write`, 303);
+  }
+  if (request.method === 'POST') {
+    const f = await request.formData();
+    const board = String(f.get('board') ?? ''), cfg = BOARDS[board];
+    const link = String(f.get('url') ?? '').trim();
+    const yt = YT.exec(link)?.[1];
+    if (!cfg || !yt) return html(page('<h1>글쓰기</h1><p>게시판과 유튜브 주소를 확인하세요. 주소에서 영상 번호(11자)를 찾지 못했습니다.</p><p><a href="/write">돌아가기</a></p>'), 400);
+    let title = String(f.get('title') ?? '').trim().slice(0, 150);
+    if (!title) title = (await oembedTitle(yt)).slice(0, 150);
+    if (!title) return html(page('<h1>글쓰기</h1><p>제목을 가져오지 못했습니다. 제목을 직접 넣어 주세요.</p><p><a href="/write">돌아가기</a></p>'), 400);
+    const cat = CATS.includes(String(f.get('cat'))) ? String(f.get('cat')) : 'Life';
+    const body = String(f.get('body') ?? '').trim().slice(0, 5000) || title;
+    const n = ((await env.DB.prepare('SELECT MAX(n) m FROM scsi_posts WHERE board=?').bind(board).first())?.m ?? cfg.base - 1) + 1;
+    await env.DB.prepare('INSERT INTO scsi_posts(board,n,cat,title,yt,url,body,hits,t) VALUES(?,?,?,?,?,?,?,?,?)').bind(board, n, cat, title, yt, `https://youtu.be/${yt}`, body, 0, Date.now()).run();
+    return done(Response.redirect(`${url.origin}/${board}${n}`, 303));
+  }
+  const rows = (await env.DB.prepare('SELECT id,board,n,title,t FROM scsi_posts ORDER BY t DESC LIMIT 30').all()).results ?? [];
+  const list = rows.length ? rows.map((r) => `<div class="row"><a href="/${r.board}${r.n}">${esc(r.title)} <span class="muted">${r.board}${r.n} · ${stamp(r.t)}</span></a><form method="post" action="/write/delete" onsubmit="return confirm('지울까요?')"><input type="hidden" name="id" value="${r.id}"><button>삭제</button></form></div>`).join('') : '<p class="muted">아직 새 글이 없습니다.</p>';
+  const opts = Object.entries(BOARDS).map(([k, v]) => `<option value="${k}">${esc(v.name)} (${k})</option>`).join('');
+  return done(html(page(`<h1>글쓰기</h1><form method="post" action="/write"><label>게시판</label><select name="board">${opts}</select><label>분류</label><select name="cat">${CATS.map((c) => `<option>${c}</option>`).join('')}</select><label>유튜브 주소</label><input name="url" placeholder="https://youtu.be/..." required><label>제목 (비우면 유튜브 제목을 가져옵니다)</label><input name="title" maxlength="150"><label>본문 (비우면 제목)</label><textarea name="body"></textarea><button>올리기</button></form><h1 style="margin-top:36px">최근 글</h1>${list}`)));
+}
+
+const cards = (rows) => rows.map((r) => `  <a href="${r.board}${r.n}" class="post_card">\n    <img src="https://img.youtube.com/vi/${r.yt}/hqdefault.jpg" alt="${esc(r.title)}">\n    <div class="title">${esc(r.title)}</div>\n    <div class="date">${stampShort(r.t)}</div>\n  </a>\n`).join('');
+
+// 새 글 한 편 (/glr200 같은 주소). 없으면 null
+export async function postPage(url, env, ctx, asset, human) {
+  const m = /^\/(glr|youngstoryzero)(\d+)$/.exec(url.pathname);
+  if (!m || !env?.DB) return null;
+  try { await ensure(env.DB); } catch { return null; }
+  const row = await env.DB.prepare('SELECT id,board,n,cat,title,yt,url,body,hits,t FROM scsi_posts WHERE board=? AND n=?').bind(m[1], Number(m[2])).first();
+  if (!row) return null;
+  const tpl = await asset('/scsi/_post.tpl');
+  if (!tpl) return null;
+  if (human && ctx) ctx.waitUntil(env.DB.prepare('UPDATE scsi_posts SET hits=hits+1 WHERE id=?').bind(row.id).run().catch(() => {}));
+  const recent = (await env.DB.prepare('SELECT board,n,title,yt,t FROM scsi_posts ORDER BY t DESC LIMIT 6').all()).results ?? [];
+  const canon = `https://scsi.kr/${row.board}${row.n}`;
+  const map = {
+    TITLE: esc(row.title), BOARDNAME: esc(BOARDS[row.board].name), CANON: canon, THUMB: thumb(row.yt), LK: `/${row.board}${row.n}lk`, URL: esc(row.url),
+    CAT: esc(row.cat), BODY: esc(row.body).replace(/\r?\n/g, '<BR>'), HITS: String(row.hits + 1), DATE: stamp(row.t), YT: row.yt, CARDS: cards(recent),
+  };
+  const out = tpl.replace(/\{\{([A-Z]+)\}\}/g, (_, k) => map[k] ?? '');
+  return new Response(out, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public,max-age=60,s-maxage=300' } });
+}
+
+// glr번호lk / youngstoryzero번호lk 이동 대상
+export async function postLink(board, n, env) {
+  if (!env?.DB) return null;
+  try { await ensure(env.DB); return (await env.DB.prepare('SELECT url FROM scsi_posts WHERE board=? AND n=?').bind(board, n).first())?.url ?? null; } catch { return null; }
+}
+
+// 메인 갤러리 맨 앞에 새 글을 넣는다 (전체 12칸 안에서 옛 글 뒤쪽을 덜어 낸다)
+export async function injectHome(htmlText, env) {
+  const rows = await latestPosts(env, 6);
+  if (!rows.length) return htmlText;
+  const head = '<ul id="randomPostList">';
+  const i = htmlText.indexOf(head);
+  if (i < 0) return htmlText;
+  const j = htmlText.indexOf('</ul>', i);
+  const old = htmlText.slice(i + head.length, j).match(/<li class="post-item">[\s\S]*?<\/li>/g) ?? [];
+  const mine = rows.map((r) => `<li class="post-item"><div class="post-hit">${Number(r.hits).toLocaleString('ko-KR')}</div>\n<a href="/${r.board}${r.n}" class="post-thumb-link"><img src="https://i.ytimg.com/vi/${r.yt}/sddefault.jpg" alt="${esc(r.title)}" loading="lazy"></a>\n<a href="/${r.board}${r.n}" class="post-subject-link">${esc(r.title)}</a>\n</li>`);
+  const keep = old.slice(0, Math.max(0, 12 - mine.length));
+  return htmlText.slice(0, i + head.length) + '\n' + [...mine, ...keep].join('\n') + '\n' + htmlText.slice(j);
+}
+
+// sitemap.xml 끝에 새 글 주소를 붙인다
+export async function injectSitemap(xml, env) {
+  if (!env?.DB) return xml;
+  try {
+    await ensure(env.DB);
+    const rows = (await env.DB.prepare('SELECT board,n FROM scsi_posts ORDER BY t DESC LIMIT 500').all()).results ?? [];
+    return xml.replace('</urlset>', rows.map((r) => `<url><loc>https://scsi.kr/${r.board}${r.n}</loc></url>\n`).join('') + '</urlset>');
+  } catch { return xml; }
+}
