@@ -8,7 +8,7 @@
 <title>{{TITLE}} > {{BOARDNAME}} | Scsi mania</title>
 
 
-<meta name="description" content="scsi.kr - 최신 IT 기술, 로봇, AI, 재테크 정보를 제공하는 전문 정보 사이트">
+<meta name="description" content="{{DESC}}">
 <meta name="keywords" content="IT, 로봇, AI, 기술, 재테크, 스마트 기기">
 <meta name="author" content="scsi.kr">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
@@ -16,7 +16,8 @@
 <!-- Open Graph (SNS 공유 최적화) -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{TITLE}} | scsi.kr">
-<meta property="og:description" content="최신 IT 기술, 로봇, AI 정보를 한눈에">
+<meta property="og:description" content="{{DESC}}">
+<meta property="og:type" content="video.other">
 <meta property="og:url" content="{{CANON}}">
 <meta property="og:image" content="{{THUMB}}">
 <meta property="og:site_name" content="scsi.kr">
@@ -67,6 +68,7 @@ var g5_cookie_domain = "";
 <script src="https://scsi.kr/js/common.js?ver=2304171"></script>
 <script src="https://scsi.kr/js/wrest.js?ver=2304171"></script>
 <script src="https://scsi.kr/js/placeholders.min.js?ver=2304171"></script>
+<script type="application/ld+json">{{LD}}</script>
 </head>
 
 <body>
