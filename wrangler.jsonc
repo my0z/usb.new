@@ -26,9 +26,7 @@
     { "pattern": "ex.scsi.kr", "custom_domain": true },
     { "pattern": "scsi.kr", "custom_domain": true },
     { "pattern": "www.scsi.kr", "custom_domain": true },
-    { "pattern": "go.scsi.kr", "custom_domain": true },
-    // 따로 레코드가 없는 scsi.kr 서브도메인은 전부 이 워커가 받는다 (와일드카드 레코드는 프록시를 켜야 한다)
-    { "pattern": "*.scsi.kr/*", "zone_name": "scsi.kr" }
+    { "pattern": "go.scsi.kr", "custom_domain": true }
   ],
   "vars": {
     "SITE_NAME": "USB.KR",
