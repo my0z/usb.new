@@ -539,6 +539,15 @@ export default {
       // 옛 서버는 해지했으므로 사본에 없는 주소는 첫 화면으로 보낸다 (자기 자신을 다시 부르면 무한 반복된다)
       return request.method === 'GET' || request.method === 'HEAD' ? redirect('https://scsi.kr/', 302) : new Response('Not Found', { status: 404 });
     }
+    // cdn.*.scsi.kr 이미지 주소: 와일드카드 경로가 image-proxy 워커의 도메인보다 먼저 받으므로 같은 동작(jsDelivr my0z/fast@run)을 여기서도 한다
+    if (/^cdn(\.[a-z0-9-]+)*\.scsi\.kr$/.test(url.hostname)) {
+      const file = url.pathname.replace(/^\/+/, '').trim();
+      if (!file) return new Response('Not Found', { status: 404 });
+      const res = await fetch('https://cdn.jsdelivr.net/gh/my0z/fast@run/' + encodeURIComponent(file), { cf: { cacheEverything: true, cacheTtl: 31536000 } });
+      if (!res.ok) return new Response('Not Found', { status: res.status });
+      const h = new Headers(res.headers); h.set('Cache-Control', 'public,max-age=31536000,immutable');
+      return new Response(res.body, { status: res.status, headers: h });
+    }
     if (url.hostname.endsWith('.scsi.kr')) return redirect(`https://scsi.kr${url.pathname}${url.search}`, 302); // 없는 서브도메인은 본 사이트로 보낸다
     setTracking(env);
     if (!cssLoaded && env?.ASSETS) {
