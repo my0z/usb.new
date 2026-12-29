@@ -76,7 +76,7 @@ async function bumpDims(env, day, dims) {
 const rowsOf = async (env, sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).all()).results ?? []; } catch { return []; } };
 const num = (n) => Number(n ?? 0).toLocaleString('ko-KR');
 
-export async function statsPage(env, days = 7) {
+export async function statsPage(env, days = 1) {
   days = [1, 7, 30].includes(days) ? days : 7;
   const d0 = kstDay(), d1 = kstDay(1), dN = kstDay(days - 1), dPrev = kstDay(days * 2 - 1), dPrevEnd = kstDay(days), d30 = kstDay(29), d14 = kstDay(13);
   const sum = async (t, from, to = '9999') => (await rowsOf(env, `SELECT COALESCE(SUM(n),0) s FROM ${t} WHERE day>=? AND day<=?`, from, to))[0]?.s ?? 0;

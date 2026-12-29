@@ -191,6 +191,6 @@ export async function scsiLogin(request, url, env) {
     if (given !== env.ADMIN_KEY) return form('암호가 맞지 않습니다');
     return new Response(null, { status: 303, headers: { location: '/0', 'set-cookie': `pk=${env.ADMIN_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' } });
   }
-  if (isAdmin(request, url, env)) return new Response(await statsPage(env, Number(url.searchParams.get('d')) || 7), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  if (isAdmin(request, url, env)) return new Response(await statsPage(env, Number(url.searchParams.get('d')) || 1), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
   return form();
 }
