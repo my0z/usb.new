@@ -2,7 +2,7 @@ import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
 import { countScsi, liveCount } from './lib/scsi-visits.js';
 import { placeBlocks, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
-import { postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill, latestPosts } from './lib/scsi-posts.js';
+import { scsiLogin, postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill, latestPosts } from './lib/scsi-posts.js';
 import { homePage } from './views/home.js';
 import { postPage } from './views/post.js';
 import { listPage, categoriesPage } from './views/list.js';
@@ -144,6 +144,8 @@ async function serveScsi(env, url, request, ctx) {
   if (url.pathname === '/shop') return shopRedirect(env, url); // 쿠팡 파트너스 검색 링크
   const sp = PAGES[url.pathname.replace(/\/+$/, '')];
   if (sp) return new Response(pageHtml(sp[0], sp[1]), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public,max-age=3600' } });
+  const sl = await scsiLogin(request, url, env); // scsi.kr/0 암호창
+  if (sl) return sl;
   const pa = await postsAdmin(request, url, env); // /write : 새 글 쓰기 (관리자만)
   if (pa) return pa;
   const lk = /^\/glr(\d+)lk$/.exec(url.pathname); // 옛 사이트의 외부 링크 이동 주소
@@ -566,7 +568,7 @@ export default {
     if (url.hostname === 'www.scsi.kr') return redirect(`https://scsi.kr${url.pathname}${url.search}`, 301);
     if (url.hostname === 'ex.scsi.kr' && (request.method === 'GET' || url.pathname.startsWith('/board'))) return serveScsi(env, url, request, ctx);
     if (url.hostname === 'scsi.kr') { // 도메인 이전: 사본에 있는 주소는 여기서 내고 없는 주소와 로그인 같은 요청은 옛 서버로 그대로 넘긴다 (라우트 방식으로 연결했을 때 동작)
-      if (request.method === 'GET' || request.method === 'HEAD' || url.pathname.startsWith('/board')) { const r = await serveScsi(env, url, request, ctx); if (r) return r; }
+      if (request.method === 'GET' || request.method === 'HEAD' || url.pathname.startsWith('/board') || url.pathname === '/0/login') { const r = await serveScsi(env, url, request, ctx); if (r) return r; }
       // 옛 서버는 해지했으므로 사본에 없는 주소는 첫 화면으로 보낸다 (자기 자신을 다시 부르면 무한 반복된다)
       return request.method === 'GET' || request.method === 'HEAD' ? redirect('https://scsi.kr/', 302) : new Response('Not Found', { status: 404 });
     }

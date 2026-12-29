@@ -178,3 +178,18 @@ export async function autoFill(env) {
   }
   return `${made}개 추가\n${log.join('\n')}`;
 }
+
+// scsi.kr/0 : 관리자 암호창. 맞으면 쿠키(pk)를 심고 글쓰기 화면(/write)으로 보낸다
+export async function scsiLogin(request, url, env) {
+  const p = url.pathname.replace(/\/+$/, '');
+  if (p !== '/0' && p !== '/0/login') return null;
+  const form = (msg = '') => new Response(page(`<form method="post" action="/0/login" style="max-width:360px;margin:14vh auto 0"><p style="margin:0 0 12px;font-weight:700">관리자 암호</p>${msg ? `<p style="color:#c00;margin:0 0 10px">${esc(msg)}</p>` : ''}<input type="password" name="key" autocomplete="current-password" autofocus required><button style="width:100%">들어가기</button></form>`).replace('<title>글쓰기 | scsi.kr</title>', '<title>관리자 | scsi.kr</title>'), { status: 401, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  if (!env?.ADMIN_KEY) return form('관리자 키가 설정되지 않았습니다');
+  if (request.method === 'POST' && p === '/0/login') {
+    const given = String((await request.formData()).get('key') ?? '');
+    if (given !== env.ADMIN_KEY) return form('암호가 맞지 않습니다');
+    return new Response(null, { status: 303, headers: { location: '/write', 'set-cookie': `pk=${env.ADMIN_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' } });
+  }
+  if (isAdmin(request, url, env)) return new Response(null, { status: 302, headers: { location: '/write', 'cache-control': 'no-store' } });
+  return form();
+}
