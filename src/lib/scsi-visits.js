@@ -22,6 +22,6 @@ export async function totalScsi(env) {
 export async function liveCount(html, env) {
   if (!env?.DB || !html.includes('접속자집계 시작')) return html;
   const v = await totalScsi(env);
-  // 링크 없이 숫자만 보여 준다 (옛 사이트의 통계 주소 링크는 뺀다)
-  return html.replace(/(접속자집계 시작 \{ -->\s*)<a [^>]*?(style="[^"]*")[^>]*>\[\s*[\d.]+\s*\]<\/a>/, (_, pre, st) => `${pre}<span ${st}>[ ${v} ]</span>`);
+  // 링크 없이 숫자만 보여 준다 (옛 사이트의 통계 주소 링크는 뺀다). 글 페이지는 따옴표 모양이 다르다
+  return html.replace(/(접속자집계 시작 \{ -->\s*)<a [^>]*?style=(?:"([^"]*)"|'([^']*)')[^>]*>\[\s*[\d.]+\s*\]<\/a>/, (_, pre, s1, s2) => `${pre}<span style="${s1 ?? s2}">[ ${v} ]</span>`);
 }
