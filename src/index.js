@@ -1,5 +1,6 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
+import { feature } from './lib/scsi-flags.js';
 import { scsiSiteStats, countPage, trackVisit, trackBot, trackMiss } from './lib/scsi-stats.js';
 import { countScsi, liveCount } from './lib/scsi-visits.js';
 import { placeBlocks, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
@@ -174,7 +175,7 @@ async function serveScsi(env, url, request, ctx) {
       if ((h.get('content-type') ?? '').includes('text/html')) {
         h.delete('content-length'); h.delete('etag');
         let text = await r.text();
-        if (/^\/(glr|youngstoryzero)\d+$/.test(p) && !staging) { // 옛 글: 머리말을 보정하고 쿠팡 상품 연결을 끼워 넣는다
+        if (/^\/(glr|youngstoryzero)\d+$/.test(p) && feature('shop', staging)) { // 옛 글: 머리말을 보정하고 쿠팡 상품 연결을 끼워 넣는다
           const fx = fixPostHead(text, url); text = fx.html;
           if (fx.title) { const mm = /^\/(glr|youngstoryzero)(\d+)$/.exec(p); text = placeBlocks(text, fx.title, fx.cat, { board: mm[1], n: Number(mm[2]) }, await latestPosts(env, 2)); }
         }
