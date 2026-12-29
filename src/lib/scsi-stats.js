@@ -28,7 +28,7 @@ export function countClick(env, ctx, q) {
 
 // ── 방문 한 번에서 모을 수 있는 정보를 항목별로 센다 (개인을 식별하는 값은 저장하지 않는다)
 T.dim = 'CREATE TABLE IF NOT EXISTS scsi_dim(day TEXT, dim TEXT, val TEXT, n INTEGER, PRIMARY KEY(day,dim,val))';
-const clip = (v) => String(v ?? '').trim().slice(0, 60) || '알 수 없음';
+const clip = (v, n = 60) => String(v ?? '').trim().slice(0, n) || '알 수 없음';
 
 export function uaInfo(ua = '') {
   const device = /iPad|Tablet|SM-T|Tab/i.test(ua) ? '태블릿' : /Mobi|Android|iPhone/i.test(ua) ? '모바일' : 'PC';
@@ -62,6 +62,7 @@ export function trackVisit(env, ctx, request, url, returning) {
   const lang = (request.headers.get('accept-language') ?? '').split(',')[0].split('-')[0].toLowerCase() || '없음';
   const dims = [['ref', ref], ['device', u.device], ['os', u.os], ['browser', u.browser], ['country', cf.country], ['city', cf.city ? `${cf.city}` : '알 수 없음'], ['hour', hour], ['wday', wd], ['lang', lang], ['new', returning ? '재방문' : '신규']];
   if (kw) dims.push(['kw', kw]);
+  try { const r = new URL(request.headers.get('referer')); dims.push(['refurl', `${r.hostname.replace(/^www\./, '')}${r.pathname}`.replace(/\/$/, '') || r.hostname]); } catch { /* 직접 접속은 방문 전 주소가 없다 */ }
   ctx.waitUntil(bumpDims(env, day, dims));
 }
 export function trackBot(env, ctx, request) { if (env?.DB && ctx) ctx.waitUntil(bumpDims(env, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), [['bot', botName(request.headers.get('user-agent') ?? '')]])); }
@@ -69,7 +70,7 @@ export function trackMiss(env, ctx, path) { if (env?.DB && ctx) ctx.waitUntil(bu
 export function trackClickPage(env, ctx, refHeader) { let p = '직접'; try { p = new URL(refHeader).pathname; } catch { /* 직접 */ } if (env?.DB && ctx) ctx.waitUntil(bumpDims(env, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), [['clickpage', clip(p)]])); }
 
 async function bumpDims(env, day, dims) {
-  const mk = () => dims.map(([d, v]) => env.DB.prepare('INSERT INTO scsi_dim(day,dim,val,n) VALUES(?,?,?,1) ON CONFLICT(day,dim,val) DO UPDATE SET n=n+1').bind(day, d, clip(v)));
+  const mk = () => dims.map(([d, v]) => env.DB.prepare('INSERT INTO scsi_dim(day,dim,val,n) VALUES(?,?,?,1) ON CONFLICT(day,dim,val) DO UPDATE SET n=n+1').bind(day, d, clip(v, d === 'refurl' ? 140 : 60)));
   await env.DB.batch(mk()).catch(() => env.DB.prepare(T.dim).run().then(() => env.DB.batch(mk()))).catch(() => {});
 }
 
@@ -89,8 +90,8 @@ export async function statsPage(env, days = 1) {
   const top = await rowsOf(env, 'SELECT path,SUM(n) s FROM scsi_pages WHERE day>=? GROUP BY path ORDER BY s DESC LIMIT 25', dN);
   const clicks = await rowsOf(env, 'SELECT q,SUM(n) s FROM scsi_clicks WHERE day>=? GROUP BY q ORDER BY s DESC LIMIT 15', dN);
   const dim = async (name, lim = 12, from = dN) => rowsOf(env, 'SELECT val,SUM(n) s FROM scsi_dim WHERE dim=? AND day>=? GROUP BY val ORDER BY s DESC LIMIT ?', name, from, lim);
-  const [ref, kw, device, browser, os, country, city, lang, nw, bots, miss, clickpage, hour, wday] = await Promise.all([
-    dim('ref'), dim('kw', 20, d30), dim('device'), dim('browser'), dim('os'), dim('country'), dim('city', 15), dim('lang', 6), dim('new', 3), dim('bot', 15), dim('miss', 15, d30), dim('clickpage', 10), dim('hour', 24), dim('wday', 7),
+  const [ref, kw, device, browser, os, country, city, lang, nw, bots, miss, clickpage, hour, wday, refurl] = await Promise.all([
+    dim('ref'), dim('kw', 20, d30), dim('device'), dim('browser'), dim('os'), dim('country'), dim('city', 15), dim('lang', 6), dim('new', 3), dim('bot', 15), dim('miss', 15, d30), dim('clickpage', 10), dim('hour', 24), dim('wday', 7), dim('refurl', 30),
   ]);
   const posts = (await rowsOf(env, 'SELECT COUNT(*) n, SUM(CASE WHEN t>? THEN 1 ELSE 0 END) w FROM scsi_posts', Date.now()))[0] ?? {};
   const dbTitles = await rowsOf(env, 'SELECT board,n,title FROM scsi_posts');
@@ -115,6 +116,7 @@ export async function statsPage(env, days = 1) {
 ${sec('최근 14일', `<table><tr><th>날짜</th><th class="n">방문자</th><th class="n">열람</th><th class="n">클릭</th><th></th></tr>${daily.length ? daily.map((x) => `<tr><td>${esc(x.day)}</td><td class="n">${num(x.n)}</td><td class="n">${num(x.pv)}</td><td class="n">${num(x.ck)}</td><td style="width:26%"><div class="bar" style="width:${Math.round((x.n / max) * 100)}%"></div></td></tr>`).join('') : '<tr><td colspan="5">아직 기록이 없습니다</td></tr>'}</table>`)}
 ${sec('인기 글 (열람수)', `<table>${top.length ? top.map((x) => `<tr><td><a href="${esc(x.path)}">${esc(titleOf.get(x.path) ?? (x.path === '/' ? '첫 화면' : x.path))}</a></td><td class="n">${num(x.s)}</td></tr>`).join('') : '<tr><td>아직 기록이 없습니다</td></tr>'}</table>`)}
 <div class="two"><div>${sec('유입 경로', list(ref))}</div><div>${sec('신규와 재방문', list(nw))}</div></div>
+${sec('방문 전 주소 (URL)', `<table>${refurl.length ? refurl.map((x) => `<tr><td><a href="https://${esc(x.val)}" target="_blank" rel="noopener noreferrer nofollow">${esc(x.val)}</a></td><td class="n">${num(x.s)}</td></tr>`).join('') : '<tr><td>아직 기록이 없습니다</td></tr>'}</table>`, '방문자가 이 사이트에 오기 직전에 있던 주소입니다. 주소 뒤의 검색어나 꼬리표는 뺀 값이고 직접 접속은 나오지 않습니다. 내부 이동은 scsi.kr 안의 글에서 글로 넘어온 경우입니다.')}
 ${sec('검색어 (최근 30일)', list(kw, '검색어가 주소에 남은 방문이 아직 없습니다'), '네이버와 다음 같이 검색어를 넘겨 주는 곳에서 온 방문만 보입니다. 구글은 검색어를 숨겨서 서치 콘솔에서 보세요.')}
 <div class="two"><div>${sec('기기', list(device))}</div><div>${sec('운영체제', list(os))}</div><div>${sec('브라우저', list(browser))}</div><div>${sec('언어', list(lang))}</div></div>
 <div class="two"><div>${sec('나라', list(country))}</div><div>${sec('도시', list(city))}</div></div>
