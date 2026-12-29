@@ -3,7 +3,7 @@ const BASE = 228316;
 const TBL = 'CREATE TABLE IF NOT EXISTS scsi_visits(day TEXT PRIMARY KEY, n INTEGER)';
 
 // 같은 접속 주소는 REPEAT_HOURS 시간이 지난 뒤에야 다시 센다 (주소는 해시만 캐시 키로 쓰고 따로 저장하지 않는다)
-const REPEAT_HOURS = 6;
+const REPEAT_HOURS = 1;
 
 async function seenRecently(request) {
   const ip = request.headers.get('cf-connecting-ip');
