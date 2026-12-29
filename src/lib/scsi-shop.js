@@ -66,7 +66,7 @@ export function fixPostHead(htmlText, url) {
 
 export const PAGES = {
   '/about': ['소개', '<p>scsi.kr 은 IT와 로봇과 AI와 생활 정보를 다루는 영상 모음 사이트입니다. 유튜브 영상을 소개하고 관련 정보를 정리합니다.</p><p>일부 링크는 쿠팡 파트너스 활동의 일환으로 수수료를 제공받을 수 있습니다. 구매 가격은 달라지지 않습니다.</p><p>문의: nores@scsi.kr</p>'],
-  '/privacy': ['개인정보처리방침', '<p>scsi.kr 은 회원 가입을 받지 않고 이름이나 연락처 같은 개인정보를 직접 수집하지 않습니다.</p><p>방문 수를 세기 위한 집계 정보만 서버에 남기며 개인을 식별하지 않습니다.</p><p>이 사이트는 구글 애드센스 광고를 사용할 수 있습니다. 구글과 제3자 광고 업체는 쿠키를 사용해 방문자의 이전 방문 기록에 따라 광고를 보여 줄 수 있습니다. 방문자는 구글 광고 설정에서 맞춤 광고를 끌 수 있습니다.</p><p>일부 링크는 쿠팡 파트너스 활동의 일환으로 수수료를 제공받을 수 있습니다.</p><p>영상은 유튜브에서 퍼 온 것이며 저작권은 각 영상 제작자에게 있습니다. 삭제를 원하시면 nores@scsi.kr 로 알려 주세요.</p><p>문의: nores@scsi.kr</p>'],
+  '/privacy': ['개인정보처리방침', '<p>scsi.kr 은 회원 가입을 받지 않고 이름이나 연락처 같은 개인정보를 직접 수집하지 않습니다.</p><p>방문 수를 세기 위한 집계 정보만 서버에 남기며 개인을 식별하지 않습니다. 접속 주소는 저장하지 않고 나라와 기기 종류와 유입 경로 같은 통계 항목만 합산해 기록합니다. 처음 온 방문자와 다시 온 방문자를 구분하기 위해 이름이 sv 인 쿠키를 1년 동안 저장하며 브라우저 설정에서 삭제할 수 있습니다.</p><p>이 사이트는 구글 애드센스 광고를 사용할 수 있습니다. 구글과 제3자 광고 업체는 쿠키를 사용해 방문자의 이전 방문 기록에 따라 광고를 보여 줄 수 있습니다. 방문자는 구글 광고 설정에서 맞춤 광고를 끌 수 있습니다.</p><p>일부 링크는 쿠팡 파트너스 활동의 일환으로 수수료를 제공받을 수 있습니다.</p><p>영상은 유튜브에서 퍼 온 것이며 저작권은 각 영상 제작자에게 있습니다. 삭제를 원하시면 nores@scsi.kr 로 알려 주세요.</p><p>문의: nores@scsi.kr</p>'],
 };
 export const pageHtml = (title, body) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} | scsi.kr</title><style>body{margin:0;background:#f6f7f9;color:#222;font:16px/1.8 'Noto Sans KR',system-ui,sans-serif}.w{max-width:720px;margin:0 auto;padding:24px 16px 60px}a{color:#06c}</style></head><body><div class="w"><h1>${esc(title)}</h1>${body}<p><a href="/">첫 화면으로</a></p></div></body></html>`;
 
