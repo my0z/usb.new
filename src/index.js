@@ -132,7 +132,7 @@ async function serveScsi(env, url, request, ctx) {
   const isPage = url.pathname === '/' || url.pathname === '/index.html' || /^\/board(\/\d+)?\/?$/.test(url.pathname);
   if (human && isPage) countVisit(env, ctx);
   const isPost = /^\/(glr|youngstoryzero)\d+$/.test(url.pathname);
-  if (human && !staging && (isPage || isPost)) countScsi(env, ctx); // 맨 아래 방문자 수
+  if (human && !staging && (isPage || isPost)) countScsi(env, ctx, request); // 맨 아래 방문자 수 (같은 접속 주소는 6시간에 한 번)
   const br = await boardRoute(request, url, env);
   if (br) return br;
   if (url.pathname === '/shop') return shopRedirect(env, url); // 쿠팡 파트너스 검색 링크

@@ -2,10 +2,25 @@
 const BASE = 228316;
 const TBL = 'CREATE TABLE IF NOT EXISTS scsi_visits(day TEXT PRIMARY KEY, n INTEGER)';
 
-export function countScsi(env, ctx) {
+// 같은 접속 주소는 REPEAT_HOURS 시간이 지난 뒤에야 다시 센다 (주소는 해시만 캐시 키로 쓰고 따로 저장하지 않는다)
+const REPEAT_HOURS = 6;
+
+async function seenRecently(request) {
+  const ip = request.headers.get('cf-connecting-ip');
+  if (!ip || typeof caches === 'undefined') return false;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`scsi-visit|${ip}`));
+  const id = [...new Uint8Array(buf)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const key = new Request(`https://visit.invalid/${id}`);
+  if (await caches.default.match(key)) return true;
+  await caches.default.put(key, new Response('1', { headers: { 'cache-control': `public, max-age=${REPEAT_HOURS * 3600}` } }));
+  return false;
+}
+
+export function countScsi(env, ctx, request) {
   if (!env?.DB || !ctx) return;
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   ctx.waitUntil((async () => {
+    if (request && await seenRecently(request).catch(() => false)) return;
     const up = () => env.DB.prepare('INSERT INTO scsi_visits(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1').bind(day).run();
     await up().catch(() => env.DB.prepare(TBL).run().then(up)).catch(() => {});
   })());
