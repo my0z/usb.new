@@ -22,5 +22,6 @@ export async function totalScsi(env) {
 export async function liveCount(html, env) {
   if (!env?.DB || !html.includes('접속자집계 시작')) return html;
   const v = await totalScsi(env);
-  return html.replace(/(접속자집계 시작 \{ -->\s*<a [^>]*>)\[\s*[\d.]+\s*\]/, (_, a) => `${a}[ ${v} ]`);
+  // 옛 사이트에서 usb.kr 의 Cloudflare 통계 주소가 그대로 남아 있었다: scsi.kr 영역 통계로 바꾼다
+  return html.replace(/(접속자집계 시작 \{ -->\s*<a [^>]*>)\[\s*[\d.]+\s*\]/, (_, a) => `${a.replace(/href="[^"]*"/, 'href="https://dash.cloudflare.com/709dcc6af36c8ee7b6d3d99e7a9fe422/scsi.kr/analytics/traffic"')}[ ${v} ]`);
 }
