@@ -116,6 +116,12 @@ async function judgeKeyword(env, store, q) {
   await store.addKeyword({ q, keyword: String(j.keyword || q).replace(/\s+/g, '').slice(0, 30), t: String(j.t || `${q} 추천`).slice(0, 60) });
 }
 
+// /0 관리자 화면 로그인 창: 암호를 POST 로 보내 맞으면 쿠키를 심고 원래 화면으로 보낸다 (암호가 주소에 남지 않는다)
+function loginPage(next, msg = '') {
+  const safe = /^\/0(\/[a-z0-9/_-]*)?$/.test(next) ? next : '/0';
+  return page(`<meta name="viewport" content="width=device-width,initial-scale=1"><form method="post" action="/0/login" style="font:16px system-ui;max-width:360px;margin:18vh auto 0;padding:0 16px"><p style="margin:0 0 12px;font-weight:700">관리자 암호</p>${msg ? `<p style="color:#c00;margin:0 0 10px">${escapeHtml(msg)}</p>` : ''}<input type="hidden" name="next" value="${escapeHtml(safe)}"><input type="password" name="key" autocomplete="current-password" autofocus required style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #bbb;border-radius:8px;font:inherit"><button style="margin-top:12px;width:100%;padding:12px;border:0;border-radius:8px;background:#111;color:#fff;font:inherit;cursor:pointer">들어가기</button></form>`, { status: 401, cache: 'no-store', noindex: true });
+}
+
 function isAdmin(request, url, env) {
   const key = env?.ADMIN_KEY;
   return !key || url.searchParams.get('key') === key || (request.headers.get('cookie') ?? '').includes(`adm=${key}`);
@@ -423,7 +429,7 @@ async function route(url, env, request, ctx) {
   }
   if (path === '/0') {
     const key = env?.ADMIN_KEY;
-    if (!isAdmin(request, url, env)) return notFound(url);
+    if (!isAdmin(request, url, env)) return loginPage('/0');
     const [summaries, visits, ga, gsc, runs, clicks, queue, extraKeywords, cf, siblings0, ex, fc, bns] = await Promise.all([
       store.summaries(),
       store.visitStats(),
@@ -596,7 +602,7 @@ export default {
     if (url.pathname === '/0/domains') { // 내 도메인 목록과 오늘(한국시간 0시부터 24시) 방문자 수
       // 작성 일시: 2026-12-06 16:30 — ?key= 로 열면 쿠키를 심고 주소에서 키를 지운다. 키가 없으면 메인으로 보내지 않고 이유를 보여 준다
       if (env?.ADMIN_KEY && url.searchParams.get('key') === env.ADMIN_KEY) return new Response(null, { status: 302, headers: { location: '/0/domains', 'set-cookie': `adm=${env.ADMIN_KEY}; Path=/0; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' } });
-      if (!isAdmin(request, url, env)) return page('<meta name="viewport" content="width=device-width"><p style="font:16px system-ui;max-width:420px;margin:15vh auto;padding:0 16px">관리자 키가 필요합니다. 주소 끝에 <b>?key=내키</b> 를 붙여 한 번 여세요.<br>예: domain.usb.kr/?key=내키</p>', { status: 401, cache: 'no-store', noindex: true });
+      if (!isAdmin(request, url, env)) return loginPage('/0/domains');
       let rows = [];
       try { const r = await fetch('https://vuty.kr/api/today-visitors', { signal: AbortSignal.timeout(15000) }); rows = r.ok ? await r.json() : []; } catch { /* 빈 목록 */ }
       const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), utc = new Date().toISOString().slice(0, 10);
@@ -637,6 +643,15 @@ export default {
       // 주소에 ?key= 로 들어온 경우에도 쿠키를 심어야 폼 전송(POST)이 통과한다
       if (url.searchParams.get('key') === env.ADMIN_KEY) res.headers.append('set-cookie', `adm=${env.ADMIN_KEY}; Path=/0; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
       return res;
+    }
+
+    // 관리자 로그인 창의 암호 확인 (맞으면 쿠키를 심는다)
+    if (url.pathname === '/0/login' && request.method === 'POST') {
+      const f = await request.formData();
+      const key = env?.ADMIN_KEY, given = String(f.get('key') ?? ''), next = String(f.get('next') ?? '/0');
+      if (!key || given !== key) return loginPage(next, '암호가 맞지 않습니다');
+      const to = /^\/0(\/[a-z0-9/_-]*)?$/.test(next) ? next : '/0';
+      return new Response(null, { status: 303, headers: { location: to, 'set-cookie': `adm=${key}; Path=/0; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' } });
     }
 
     // 관리자: 글 생성 요청 지우기 (대기 · 완료 · 실패 상관없이)
