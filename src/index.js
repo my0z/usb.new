@@ -1,6 +1,6 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
-import { countPage } from './lib/scsi-stats.js';
+import { countPage, trackVisit, trackBot, trackMiss } from './lib/scsi-stats.js';
 import { countScsi, liveCount } from './lib/scsi-visits.js';
 import { placeBlocks, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
 import { scsiLogin, postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill, latestPosts } from './lib/scsi-posts.js';
@@ -139,10 +139,13 @@ async function serveScsi(env, url, request, ctx) {
   const isPage = url.pathname === '/' || url.pathname === '/index.html' || /^\/board(\/\d+)?\/?$/.test(url.pathname);
   if (human && isPage) countVisit(env, ctx);
   const isPost = /^\/(glr|youngstoryzero)\d+$/.test(url.pathname);
-  if (human && !staging && (isPage || isPost)) { countScsi(env, ctx, request); countPage(env, ctx, url.pathname.replace(/\/index\.html$/, '/')); } // 맨 아래 방문자 수 (같은 접속 주소는 1시간에 한 번)
+  const adminCookie = env?.ADMIN_KEY && (request.headers.get('cookie') ?? '').split(/;\s*/).includes(`pk=${env.ADMIN_KEY}`);
+  const returning = /(?:^|;\s*)sv=1/.test(request.headers.get('cookie') ?? '');
+  if (human && !staging && !adminCookie && (isPage || isPost)) { countScsi(env, ctx, request); countPage(env, ctx, url.pathname.replace(/\/index\.html$/, '/')); trackVisit(env, ctx, request, url, returning); } // 맨 아래 방문자 수 (같은 접속 주소는 1시간에 한 번) 와 통계 항목
+  else if (request.method === 'GET' && !staging && !human && (isPage || isPost) && BOT_UA.test(request.headers.get('user-agent') ?? '')) trackBot(env, ctx, request);
   const br = await boardRoute(request, url, env);
   if (br) return br;
-  if (url.pathname === '/shop') return shopRedirect(env, url, ctx, human); // 쿠팡 파트너스 검색 링크
+  if (url.pathname === '/shop') return shopRedirect(env, url, ctx, human, request); // 쿠팡 파트너스 검색 링크
   const sp = PAGES[url.pathname.replace(/\/+$/, '')];
   if (sp) return new Response(pageHtml(sp[0], sp[1]), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public,max-age=3600' } });
   const sl = await scsiLogin(request, url, env); // scsi.kr/0 암호창
@@ -569,8 +572,15 @@ export default {
     if (url.hostname === 'www.scsi.kr') return redirect(`https://scsi.kr${url.pathname}${url.search}`, 301);
     if (url.hostname === 'ex.scsi.kr' && (request.method === 'GET' || url.pathname.startsWith('/board'))) return serveScsi(env, url, request, ctx);
     if (url.hostname === 'scsi.kr') { // 도메인 이전: 사본에 있는 주소는 여기서 내고 없는 주소와 로그인 같은 요청은 옛 서버로 그대로 넘긴다 (라우트 방식으로 연결했을 때 동작)
-      if (request.method === 'GET' || request.method === 'HEAD' || url.pathname.startsWith('/board') || url.pathname === '/0/login') { const r = await serveScsi(env, url, request, ctx); if (r) return r; }
+      if (request.method === 'GET' || request.method === 'HEAD' || url.pathname.startsWith('/board') || url.pathname === '/0/login') {
+        const r = await serveScsi(env, url, request, ctx);
+        if (r) { // 첫 방문 표시 쿠키 (신규와 재방문을 가르는 데만 쓴다)
+          if (request.method === 'GET' && r.status === 200 && (r.headers.get('content-type') ?? '').includes('text/html') && !/(?:^|;\s*)sv=1/.test(request.headers.get('cookie') ?? '')) { const r2 = new Response(r.body, r); r2.headers.append('set-cookie', 'sv=1; Path=/; Max-Age=31536000; Secure; SameSite=Lax'); return r2; }
+          return r;
+        }
+      }
       // 옛 서버는 해지했으므로 사본에 없는 주소는 첫 화면으로 보낸다 (자기 자신을 다시 부르면 무한 반복된다)
+      if (request.method === 'GET' && !BOT_UA.test(request.headers.get('user-agent') ?? '')) trackMiss(env, ctx, url.pathname);
       return request.method === 'GET' || request.method === 'HEAD' ? redirect('https://scsi.kr/', 302) : new Response('Not Found', { status: 404 });
     }
     // cdn.*.scsi.kr 이미지 주소: 와일드카드 경로가 image-proxy 워커의 도메인보다 먼저 받으므로 같은 동작(jsDelivr my0z/fast@run)을 여기서도 한다
