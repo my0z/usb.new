@@ -1,5 +1,6 @@
 // scsi.kr 글 아래의 쿠팡 파트너스 상품 연결과 글 머리말(canonical 등) 보정
 import { escapeHtml as esc } from './html.js';
+import { countClick } from './scsi-stats.js';
 import { coupangConfigured, deeplink, searchUrl } from './coupang.js';
 
 // 제목에 이 말이 있으면 이 상품 이름을 보여 준다 (효능이나 치료를 말하지 않는 일반 생활용품만)
@@ -29,8 +30,9 @@ export function shopBox(title, cat) {
 }
 
 // /shop?q= : 쿠팡 파트너스 검색 링크로 보낸다 (키워드별 30일 캐시)
-export async function shopRedirect(env, url) {
+export async function shopRedirect(env, url, ctx, human) {
   const q = (url.searchParams.get('q') ?? '').trim().slice(0, 60);
+  if (q && human) countClick(env, ctx, q);
   if (!q) return new Response(null, { status: 302, headers: { location: '/' } });
   let to = searchUrl(q);
   if (coupangConfigured(env)) { try { to = await deeplink(env, to); } catch (e) { console.warn(e.message); } }

@@ -3,6 +3,7 @@
 import { escapeHtml as esc } from './html.js';
 import { placeBlocks } from './scsi-shop.js';
 import { liveCount } from './scsi-visits.js';
+import { statsPage } from './scsi-stats.js';
 
 export const BOARDS = { glr: { name: '창작', base: 200 }, youngstoryzero: { name: '뚜벅이영지', base: 100 } };
 const CATS = ['Life', 'It', 'movie'];
@@ -179,7 +180,7 @@ export async function autoFill(env) {
   return `${made}개 추가\n${log.join('\n')}`;
 }
 
-// scsi.kr/0 : 관리자 암호창. 맞으면 쿠키(pk)를 심고 글쓰기 화면(/write)으로 보낸다
+// scsi.kr/0 : 관리자 암호창. 맞으면 쿠키(pk)를 심고 통계 화면으로 보낸다
 export async function scsiLogin(request, url, env) {
   const p = url.pathname.replace(/\/+$/, '');
   if (p !== '/0' && p !== '/0/login') return null;
@@ -188,8 +189,8 @@ export async function scsiLogin(request, url, env) {
   if (request.method === 'POST' && p === '/0/login') {
     const given = String((await request.formData()).get('key') ?? '');
     if (given !== env.ADMIN_KEY) return form('암호가 맞지 않습니다');
-    return new Response(null, { status: 303, headers: { location: '/write', 'set-cookie': `pk=${env.ADMIN_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' } });
+    return new Response(null, { status: 303, headers: { location: '/0', 'set-cookie': `pk=${env.ADMIN_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' } });
   }
-  if (isAdmin(request, url, env)) return new Response(null, { status: 302, headers: { location: '/write', 'cache-control': 'no-store' } });
+  if (isAdmin(request, url, env)) return new Response(await statsPage(env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
   return form();
 }

@@ -1,5 +1,6 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
+import { countPage } from './lib/scsi-stats.js';
 import { countScsi, liveCount } from './lib/scsi-visits.js';
 import { placeBlocks, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
 import { scsiLogin, postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill, latestPosts } from './lib/scsi-posts.js';
@@ -138,10 +139,10 @@ async function serveScsi(env, url, request, ctx) {
   const isPage = url.pathname === '/' || url.pathname === '/index.html' || /^\/board(\/\d+)?\/?$/.test(url.pathname);
   if (human && isPage) countVisit(env, ctx);
   const isPost = /^\/(glr|youngstoryzero)\d+$/.test(url.pathname);
-  if (human && !staging && (isPage || isPost)) countScsi(env, ctx, request); // 맨 아래 방문자 수 (같은 접속 주소는 1시간에 한 번)
+  if (human && !staging && (isPage || isPost)) { countScsi(env, ctx, request); countPage(env, ctx, url.pathname.replace(/\/index\.html$/, '/')); } // 맨 아래 방문자 수 (같은 접속 주소는 1시간에 한 번)
   const br = await boardRoute(request, url, env);
   if (br) return br;
-  if (url.pathname === '/shop') return shopRedirect(env, url); // 쿠팡 파트너스 검색 링크
+  if (url.pathname === '/shop') return shopRedirect(env, url, ctx, human); // 쿠팡 파트너스 검색 링크
   const sp = PAGES[url.pathname.replace(/\/+$/, '')];
   if (sp) return new Response(pageHtml(sp[0], sp[1]), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public,max-age=3600' } });
   const sl = await scsiLogin(request, url, env); // scsi.kr/0 암호창
