@@ -621,7 +621,7 @@ export default {
       try { const r = await fetch('https://vuty.kr/api/today-visitors', { signal: AbortSignal.timeout(15000) }); rows = r.ok ? await r.json() : []; } catch { /* 빈 목록 */ }
       const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), utc = new Date().toISOString().slice(0, 10);
       const one = (sql, day) => env.DB.prepare(sql).bind(day).first().then((r) => r?.n ?? 0).catch(() => null);
-      const [usbN, scsiN] = await Promise.all([one('SELECT COALESCE(SUM(n),0) n FROM visits WHERE day=?', utc), one('SELECT n FROM ex_visits WHERE day=?', kst)]);
+      const [usbN, scsiN] = await Promise.all([one('SELECT COALESCE(SUM(n),0) n FROM visits WHERE day=?', utc), one('SELECT n FROM scsi_visits WHERE day=?', kst)]);
       rows.unshift({ id: 'usb', host: 'usb.kr', domains: ['usb.kr'], u: usbN, pv: 1 }, { id: 'scsi', host: 'scsi.kr', domains: ['scsi.kr', 'ex.scsi.kr'], u: scsiN ?? 0, pv: 1 });
       const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
       const tr = rows.map((r) => `<tr><td><a href="https://${esc(r.host)}" target="_blank" rel="noopener">${esc(r.host)}</a><small>${esc(r.domains.filter((d) => d !== r.host).join(' · '))}</small></td><td class="n">${r.u == null ? '-' : Number(r.u).toLocaleString('ko-KR')}${r.pv ? '*' : ''}</td></tr>`).join('');
