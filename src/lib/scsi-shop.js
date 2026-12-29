@@ -67,3 +67,31 @@ export const PAGES = {
   '/privacy': ['개인정보처리방침', '<p>scsi.kr 은 회원 가입을 받지 않고 이름이나 연락처 같은 개인정보를 직접 수집하지 않습니다.</p><p>방문 수를 세기 위한 집계 정보만 서버에 남기며 개인을 식별하지 않습니다.</p><p>이 사이트는 구글 애드센스 광고를 사용할 수 있습니다. 구글과 제3자 광고 업체는 쿠키를 사용해 방문자의 이전 방문 기록에 따라 광고를 보여 줄 수 있습니다. 방문자는 구글 광고 설정에서 맞춤 광고를 끌 수 있습니다.</p><p>일부 링크는 쿠팡 파트너스 활동의 일환으로 수수료를 제공받을 수 있습니다.</p><p>영상은 유튜브에서 퍼 온 것이며 저작권은 각 영상 제작자에게 있습니다. 삭제를 원하시면 nores@scsi.kr 로 알려 주세요.</p><p>문의: nores@scsi.kr</p>'],
 };
 export const pageHtml = (title, body) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} | scsi.kr</title><style>body{margin:0;background:#f6f7f9;color:#222;font:16px/1.8 'Noto Sans KR',system-ui,sans-serif}.w{max-width:720px;margin:0 auto;padding:24px 16px 60px}a{color:#06c}</style></head><body><div class="w"><h1>${esc(title)}</h1>${body}<p><a href="/">첫 화면으로</a></p></div></body></html>`;
+
+// ── 영상 바로 아래에 넣는 블록: 쿠팡 상품 연결 + 다음에 볼 영상 카드 (글마다 다른 6개)
+import { SCSI_INDEX } from './scsi-index.js';
+
+export function pickNext(self, extra = []) {
+  const pool = SCSI_INDEX.filter((x) => !(x[0] === self.board && x[1] === self.n)).map(([board, n, cat, title, yt]) => ({ board, n, cat, title, yt }));
+  const same = pool.filter((x) => x.cat === self.cat), rest = pool.filter((x) => x.cat !== self.cat);
+  const list = same.length >= 12 ? same : [...same, ...rest];
+  const out = [...extra.filter((x) => !(x.board === self.board && x.n === self.n))].slice(0, 2);
+  for (let k = 0; out.length < 6 && k < list.length * 2; k++) {
+    const c = list[(self.n * 7 + k * 5) % list.length];
+    if (!out.some((x) => x.board === c.board && x.n === c.n)) out.push(c);
+  }
+  return out;
+}
+
+export function nextBox(items) {
+  const css = '<style>.nx{max-width:1100px;margin:24px auto;padding:16px 20px;background:#fff;border:1px solid #e3e5e8;border-radius:12px}.nx b{font-size:1.1rem}.nxg{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px}.nxg a{color:#222;text-decoration:none;display:block}.nxg img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#eee;display:block}.nxg span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;font-size:15px;line-height:1.4}@media(max-width:700px){.nxg{grid-template-columns:repeat(2,1fr);gap:10px}}</style>';
+  return `${css}<div class="nx"><b>다음에 볼 영상</b><div class="nxg">${items.map((x) => `<a href="/${x.board}${x.n}"><img src="https://i.ytimg.com/vi/${x.yt}/hqdefault.jpg" alt="${esc(x.title)}" loading="lazy"><span>${esc(x.title)}</span></a>`).join('')}</div></div>`;
+}
+
+// 영상 아래 (본문 정보 줄 바로 앞)에 두 블록을 넣는다. 자리를 못 찾으면 맨 아래 앞에 넣는다
+export function placeBlocks(htmlText, title, cat, self, extra = []) {
+  const blocks = shopBox(title, cat).replace('margin:24px auto', 'margin:16px auto') + nextBox(pickNext({ ...self, cat }, extra));
+  const anchor = '<section id="bo_v_info">';
+  if (htmlText.includes(anchor)) return htmlText.replace(anchor, () => blocks + anchor);
+  return htmlText.replace('<div id="ft"', () => blocks + '<div id="ft"');
+}

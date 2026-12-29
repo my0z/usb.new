@@ -1,8 +1,8 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
 import { countScsi, liveCount } from './lib/scsi-visits.js';
-import { shopBox, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
-import { postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill } from './lib/scsi-posts.js';
+import { placeBlocks, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
+import { postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill, latestPosts } from './lib/scsi-posts.js';
 import { homePage } from './views/home.js';
 import { postPage } from './views/post.js';
 import { listPage, categoriesPage } from './views/list.js';
@@ -164,7 +164,7 @@ async function serveScsi(env, url, request, ctx) {
         let text = await r.text();
         if (/^\/(glr|youngstoryzero)\d+$/.test(p) && !staging) { // 옛 글: 머리말을 보정하고 쿠팡 상품 연결을 끼워 넣는다
           const fx = fixPostHead(text, url); text = fx.html;
-          if (fx.title) text = text.replace('<div id="ft"', () => shopBox(fx.title, fx.cat) + '<div id="ft"');
+          if (fx.title) { const mm = /^\/(glr|youngstoryzero)(\d+)$/.exec(p); text = placeBlocks(text, fx.title, fx.cat, { board: mm[1], n: Number(mm[2]) }, await latestPosts(env, 2)); }
         }
         return new Response(withSub(await liveCount(text, env)), { status: 200, headers: h });
       }
