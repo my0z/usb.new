@@ -97,3 +97,10 @@ export function placeBlocks(htmlText, title, cat, self, extra = []) {
   if (htmlText.includes(anchor)) return htmlText.replace(anchor, () => blocks + anchor);
   return htmlText.replace('<div id="ft"', () => blocks + '<div id="ft"');
 }
+
+// 첫 화면 영상 모음 위에 넣는 사이트별 모음 링크 (모두 쿠팡 파트너스 사이트라 표시한다)
+const GROUP_SITES = ['vuty.kr', 'bodcar.com', 'seareal.kr', 'zakgong.com', 'pemily.kr', 'bbping.kr', 'noridong.com', 'moban.kr', 'mogun.kr', 'mohh.kr', 'zonsal.com', 'vutyhon.com'];
+export function siteLinksBox() {
+  const chips = GROUP_SITES.map((d) => `<a href="https://${d}/" target="_blank" rel="noopener sponsored" style="display:inline-flex;align-items:center;gap:6px;padding:8px 12px;margin:4px;border:1px solid #d9dde3;border-radius:999px;background:#fff;color:#222;text-decoration:none;font-size:14px">${d}<em style="font-style:normal;font-size:11px;padding:1px 6px;border-radius:8px;background:#fff1e6;color:#d9480f">쿠팡</em></a>`).join('');
+  return `<div style="max-width:1100px;margin:18px auto;padding:14px 20px;background:#f6f7f9;border:1px solid #e3e5e8;border-radius:12px"><b style="font-size:1.05rem">사이트별 모음</b><div style="margin-top:8px">${chips}</div><p style="margin:8px 0 0;font-size:12px;color:#777">쿠팡 표시가 있는 사이트는 쿠팡 파트너스 활동으로 일정액의 수수료를 받을 수 있는 사이트입니다.</p></div>`;
+}

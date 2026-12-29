@@ -3,7 +3,7 @@ import { htmlResponse, escapeHtml } from './lib/html.js';
 import { feature } from './lib/scsi-flags.js';
 import { scsiSiteStats, countPage, trackVisit, trackBot, trackMiss } from './lib/scsi-stats.js';
 import { countScsi, liveCount } from './lib/scsi-visits.js';
-import { placeBlocks, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
+import { siteLinksBox, placeBlocks, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
 import { scsiLogin, postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill, latestPosts } from './lib/scsi-posts.js';
 import { homePage } from './views/home.js';
 import { postPage } from './views/post.js';
@@ -167,7 +167,9 @@ async function serveScsi(env, url, request, ctx) {
       if (cand === '/index.html' || cand === '/') { // 메인 맨 아래에 게시판 최근 글을 끼워 넣는다
         const posts = await recentPosts(env, 5);
         const box = `<div style="max-width:1100px;margin:24px auto;padding:16px 20px;background:#fff;border:1px solid #e3e5e8;border-radius:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.1rem">게시판</b><a href="/board" style="color:#555">더보기 ›</a></div>${posts.length ? posts.map((x) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #eee"><a href="/board/${x.id}" style="color:#222;text-decoration:none">${escapeHtml(x.title)}</a><span style="color:#999;font-size:.85rem">${new Date(Number(x.t) + 9 * 3600e3).toISOString().slice(0, 10)}</span></div>`).join('') : '<p style="color:#999;margin:10px 0 0">아직 글이 없습니다.</p>'}</div>`;
-        const text = withSub(await liveCount(await injectHome((await r.text()).replace('<div id="ft"', box + '<div id="ft"'), env), env));
+        let home = (await r.text()).replace('<div id="ft"', box + '<div id="ft"');
+        if (feature('sites', staging)) home = home.replace('<div class="custom-gallery-wrap">', () => siteLinksBox() + '<div class="custom-gallery-wrap">'); // 시험 중: ex 에서만
+        const text = withSub(await liveCount(await injectHome(home, env), env));
         h.delete('content-length');
         return new Response(text, { status: 200, headers: h });
       }
