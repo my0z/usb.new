@@ -238,7 +238,7 @@ export function statsPage({ canonical, summaries, visits = null, ga = null, gsc 
           html`<a href="${s.path}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${s.name} ↗</a>`,
           s.error
             ? html`<p class="panel__note">불러오기 실패: ${s.error}</p>`
-            : html`<div class="adm__kpis" style="margin:0 0 10px">${s.kpis.slice(0, 4).map((k) => kpi(k.label, k.value))}</div>`,
+            : html`<div class="adm__kpis" style="margin:0 0 10px">${s.kpis.slice(0, 4).map((k) => kpi(k.label, k.value))}</div>${(s.lines ?? []).map((l) => html`<p class="panel__note">${l}</p>`)}`,
           { sub: '10분 캐시 · 클릭하면 비번 없이 전체 통계로' },
         ),
       )}

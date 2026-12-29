@@ -126,3 +126,22 @@ ${sec('검색 로봇과 크롤러 (열람 횟수)', list(bots), '구글봇 빙�
 ${sec('없는 주소로 들어온 요청 (30일)', list(miss, '없는 주소 요청이 없습니다'), '옛 사이트 주소 중 사본에 없어서 첫 화면으로 보낸 주소입니다. 많이 나오는 주소는 따로 연결해 주면 방문을 살릴 수 있습니다.')}
 </div></body></html>`;
 }
+
+// usb.kr/0 통합 통계에 붙이는 scsi.kr 요약 (오늘 한국시간 0시부터 24시)
+export async function scsiSiteStats(env) {
+  if (!env?.DB) return null;
+  try {
+    const d0 = kstDay(), d7 = kstDay(6);
+    const one = async (sql, ...b) => (await rowsOf(env, sql, ...b))[0]?.s ?? 0;
+    const [vToday, v7, pToday, cToday] = await Promise.all([
+      one('SELECT COALESCE(SUM(n),0) s FROM scsi_visits WHERE day>=?', d0), one('SELECT COALESCE(SUM(n),0) s FROM scsi_visits WHERE day>=?', d7),
+      one('SELECT COALESCE(SUM(n),0) s FROM scsi_pages WHERE day>=?', d0), one('SELECT COALESCE(SUM(n),0) s FROM scsi_clicks WHERE day>=?', d0),
+    ]);
+    const top = async (dim, lim) => (await rowsOf(env, 'SELECT val,SUM(n) s FROM scsi_dim WHERE dim=? AND day>=? GROUP BY val ORDER BY s DESC LIMIT ?', dim, d0, lim)).map((x) => `${x.val} ${num(x.s)}`);
+    const [urls, refs] = await Promise.all([top('refurl', 3), top('ref', 3)]);
+    const lines = [];
+    if (urls.length) lines.push(`방문 전 주소 ${urls.join(' · ')}`);
+    if (refs.length) lines.push(`유입 ${refs.join(' · ')}`);
+    return { name: 'scsi.kr', path: 'https://scsi.kr/0', kpis: [{ label: '오늘 방문자', value: num(vToday) }, { label: '오늘 글 열람', value: num(pToday) }, { label: '오늘 쿠팡 클릭', value: num(cToday) }, { label: '7일 방문자', value: num(v7) }], lines };
+  } catch (e) { return { name: 'scsi.kr', path: 'https://scsi.kr/0', error: e.message }; }
+}

@@ -1,6 +1,6 @@
 import { SCSI_LK } from './lib/scsi-lk.js';
 import { htmlResponse, escapeHtml } from './lib/html.js';
-import { countPage, trackVisit, trackBot, trackMiss } from './lib/scsi-stats.js';
+import { scsiSiteStats, countPage, trackVisit, trackBot, trackMiss } from './lib/scsi-stats.js';
 import { countScsi, liveCount } from './lib/scsi-visits.js';
 import { placeBlocks, shopRedirect, fixPostHead, PAGES, pageHtml } from './lib/scsi-shop.js';
 import { scsiLogin, postsAdmin, postPage as scsiPostPage, postLink, injectHome, injectSitemap, autoFill, latestPosts } from './lib/scsi-posts.js';
@@ -436,7 +436,7 @@ async function route(url, env, request, ctx) {
   if (path === '/0') {
     const key = env?.ADMIN_KEY;
     if (!isAdmin(request, url, env)) return loginPage('/0');
-    const [summaries, visits, ga, gsc, runs, clicks, queue, extraKeywords, cf, siblings0, ex, fc, bns] = await Promise.all([
+    const [summaries, visits, ga, gsc, runs, clicks, queue, extraKeywords, cf, siblings0, ex, scsiS, fc, bns] = await Promise.all([
       store.summaries(),
       store.visitStats(),
       gaReport(env, ctx).catch((e) => ({ error: e.message })),
@@ -448,10 +448,11 @@ async function route(url, env, request, ctx) {
       cfUsage(env, ctx).catch((e) => ({ error: e.message })),
       siblingStats(env, ctx).catch(() => []),
       exStats(env),
+      scsiSiteStats(env),
       firecrawlCredits(env, ctx).catch((e) => ({ error: e.message })),
       bannerSummary(env, ctx).catch(() => null),
     ]);
-    const siblings = ex ? [...siblings0, ex] : siblings0; // ex.scsi.kr 은 같은 워커라 직접 센 값을 붙인다
+    const siblings = [...siblings0, ...(ex ? [ex] : []), ...(scsiS ? [scsiS] : [])]; // ex.scsi.kr 은 같은 워커라 직접 센 값을 붙인다
     const res = page(statsPage({ canonical, summaries, visits, ga, gsc, runs, clicks, queue, extraKeywords, cf, siblings, fc, bns, msg: url.searchParams.get('msg') ?? '', siteUrl: env?.SITE_URL || url.origin, psiKey: env?.PSI_KEY ?? '', viduOffpeak: env?.VIDU_OFFPEAK ?? '' }), { cache: 'no-store', noindex: true });
     if (key) res.headers.set('set-cookie', `adm=${key}; Path=/0; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
     return res;
