@@ -244,7 +244,6 @@ export function layout({ title, description, canonical, active, body, heroSlot =
       <div class="footer__wordmark" aria-hidden="true"><span>USB.KR</span></div>
       <div class="shell footer__legal">
         <p>© ${new Date().getFullYear()} USB.KR — AI 가 작성한 참고용 콘텐츠이며 정확한 스펙은 판매 페이지에서 확인을 권한다.</p>
-        <p>Cloudflare Workers 위에서 동작한다.</p>
       </div>
     </footer>
     <script>${INLINE_SCRIPT}</script>
