@@ -15,14 +15,18 @@ function parse(xml) {
     if (!link) { const m = /<link[^>]*rel=['"]alternate['"][^>]*href=['"]([^'"]+)['"]/.exec(b) || /<link[^>]*href=['"]([^'"]+)['"][^>]*rel=['"]alternate['"]/.exec(b); link = m ? m[1] : ''; }
     let img = (/<media:thumbnail[^>]*url=['"]([^'"]+)['"]/.exec(b) || /<enclosure[^>]*url=['"]([^'"]+)['"]/.exec(b) || [])[1] || '';
     if (!img) { const body = unent(tag(b, 'description') || tag(b, 'content') || tag(b, 'content:encoded')); const m = /<img[^>]*src=["']([^"']+)["']/.exec(body); if (m) img = m[1]; }
-    if (title && /^https?:\/\//.test(link)) out.push({ title, link, img: unent(img) });
+    // 목록에는 옛 화면처럼 글 본문의 앞부분(120자)을 보여 준다 (본문이 없으면 제목)
+    const raw = unent(tag(b, 'description') || tag(b, 'content') || tag(b, 'content:encoded'));
+    const text = unent(raw.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const snippet = text.length > 120 ? text.slice(0, 120) : text;
+    if ((snippet || title) && /^https?:\/\//.test(link)) out.push({ title: snippet || title, link, img: unent(img) });
     if (out.length >= PER) break;
   }
   return out;
 }
 
 async function feed(host, ctx) {
-  const key = new Request(`https://feeds.local/${host}?v=1`);
+  const key = new Request(`https://feeds.local/${host}?v=2`);
   const cache = caches.default;
   const hit = await cache.match(key);
   if (hit) return hit.json();
